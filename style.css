@@ -706,15 +706,5 @@ footer .copy { font-size: 0.8rem; color: rgba(255,255,255,0.55); }
 .render .flip-layer { position: absolute; inset: 0; background-repeat: no-repeat; }
 .render.flip-on img { visibility: hidden; }
 
-/* ---------- smoother on phones ----------
-   Phones have small graphics chips: hidden slides stop animating, and on
-   touch screens the costly effects (blur, shadows on moving flowers, the
-   moving shine inside the big word) are switched off. */
+/* hidden hero slides stop animating (nobody can see them) */
 .ps-slide:not(.on) .ps-piece img { animation-play-state: paused; }
-@media (hover: none), (max-width: 820px) {
-  .ps-word { animation: none; background-position: 50% 0; }
-  .ps-piece img, .psl-corner .ps-piece img { filter: none; }
-  .psl-corner .ps-piece img { opacity: 0.75; }
-  .ps-rain img { filter: none !important; }
-  .ps-layer { transition: none; }
-}

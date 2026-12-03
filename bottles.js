@@ -90,7 +90,7 @@ function startFlipbooks(els) {
       b.visible = en.isIntersecting;
       if (b.visible && !b.loaded) {
         b.loaded = true;
-        const url = `images/renders/${name}-spin.webp?v=8`;
+        const url = `images/renders/${name}-spin.webp?v=9`;
         const img = new Image();
         img.onload = () => { a.style.backgroundImage = nxt.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
         img.src = url;
@@ -371,7 +371,7 @@ function startFlipbooks(els) {
   let lost = false;
 
   function newView() {
-    const renderer = new THREE.WebGLRenderer({ antialias: PR < 2, alpha: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(PR);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
