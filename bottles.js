@@ -52,6 +52,79 @@ function showPhoto(el) {
   });
 }
 
+/* ---------- FLIPBOOK: a turning bottle without 3D ----------
+   Some phones block 3D (iPhone Lockdown Mode, very old phones). There we
+   play 36 pictures of the real 3D bottle, one every 10 degrees, like a
+   flipbook: it sways, floats, spins on a new slide and can be dragged.
+   The pictures are images/renders/<name>-spin.webp (6 x 6 grid). */
+const FLIP_SIZE = { parfum: [341, 480], musk: [560, 406], huile: [300, 480], jar: [560, 403], about: [560, 371] };
+function startFlipbooks(els) {
+  const N = 36, COLS = 6, ROWS = 6;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const books = [];
+  els.forEach((el) => {
+    const span = el.querySelector('.render');
+    if (!span || el.classList.contains('has-photo')) return;
+    const name = el.dataset.bottle.includes(',') ? 'about' : el.dataset.bottle.trim();
+    const size = FLIP_SIZE[name];
+    if (!size) return;
+    const flip = document.createElement('div');
+    flip.className = 'flip';
+    flip.style.backgroundSize = `${COLS * 100}% ${ROWS * 100}%`;
+    span.appendChild(flip);
+    const b = { el, span, flip, size, name, loaded: false, visible: false, drag: 0, spinAt: -1e9,
+      slide: el.closest('.ps-slide'), start: performance.now() + Math.random() * 4000 };
+    const fit = () => {   // biggest box with the picture's shape that fits
+      const w = span.clientWidth, h = span.clientHeight;
+      const k = Math.min(w / size[0], h / size[1]);
+      flip.style.width = size[0] * k + 'px';
+      flip.style.height = size[1] * k + 'px';
+    };
+    new ResizeObserver(fit).observe(span);
+    fit();
+    // load the pictures only when the bottle comes near the screen
+    new IntersectionObserver(([en]) => {
+      b.visible = en.isIntersecting;
+      if (b.visible && !b.loaded) {
+        b.loaded = true;
+        const url = `images/renders/${name}-spin.webp?v=7`;
+        const img = new Image();
+        img.onload = () => { flip.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
+        img.src = url;
+      }
+    }, { rootMargin: '300px' }).observe(el);
+    el.addEventListener('spin', () => (b.spinAt = performance.now()));
+    let down = false, lastX = 0;
+    el.addEventListener('pointerdown', (e) => { down = true; lastX = e.clientX; });
+    window.addEventListener('pointerup', () => (down = false));
+    window.addEventListener('pointercancel', () => (down = false));
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      b.drag += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+    books.push(b);
+  });
+  if (!books.length) return;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    for (const b of books) {
+      if (!b.visible || !span_on(b)) continue;
+      const t = (now - b.start) / 1000;
+      const k = Math.min(1, (now - b.spinAt) / 1600);
+      const spin = calm ? 0 : -Math.PI * 2 * Math.pow(1 - k, 3);
+      const angle = (calm ? 0 : Math.sin(t * 0.45) * 0.5) + b.drag + spin;
+      const turn = ((angle / (Math.PI * 2)) % 1 + 1) % 1;
+      const f = Math.round(turn * N) % N;
+      b.flip.style.backgroundPosition = `${(f % COLS) * 100 / (COLS - 1)}% ${Math.floor(f / COLS) * 100 / (ROWS - 1)}%`;
+      b.flip.style.transform = calm ? '' : `translateY(${Math.sin(t * 1.1) * 2.2}%)`;
+    }
+  }
+  function span_on(b) { return !b.slide || b.slide.classList.contains('on'); }
+  requestAnimationFrame(frame);
+  (window.__diag || function () {})('flipbook bottles: ' + books.length);
+}
+
 (async function () {
   // 1) real photos first
   const need3D = [];
@@ -66,10 +139,11 @@ function showPhoto(el) {
   try {
     const t = document.createElement('canvas');
     if (!(t.getContext('webgl2') || t.getContext('webgl'))) {
-      (window.__diag || function () {})('3D blocked on this phone: showing bottle pictures');
+      (window.__diag || function () {})('3D blocked on this phone: turning pictures instead');
+      startFlipbooks(need3D);
       return;
     }
-  } catch (e) { return; }
+  } catch (e) { startFlipbooks(need3D); return; }
 
   // the 3D library lives in the site itself (vendor/), so it works on older
   // iPhones too; the CDN copy is only a backup (e.g. when opened as a file)
@@ -84,7 +158,8 @@ function showPhoto(el) {
       THREE = await import(cdn + 'build/three.module.js');
       ({ RoundedBoxGeometry } = await import(cdn + 'examples/jsm/geometries/RoundedBoxGeometry.js'));
     } catch (e2) {
-      console.warn('3D could not load, showing the drawn pictures instead.', e2);
+      console.warn('3D could not load, showing the turning pictures instead.', e2);
+      startFlipbooks(need3D);
       return;
     }
   }
@@ -287,7 +362,8 @@ function showPhoto(el) {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   } catch (e) {
-    console.warn('3D not available, showing the drawn pictures instead.', e);
+    console.warn('3D not available, showing the turning pictures instead.', e);
+    startFlipbooks(need3D);
     return;
   }
   (window.__diag || function () {})('3D renderer ready');
@@ -380,6 +456,7 @@ function showPhoto(el) {
     it.parts.forEach((p, i) => {
       p.g.rotation.y = (calm ? 0 : Math.sin(t * 0.45 + i) * 0.5) + it.drag + spin;
       p.g.position.y = calm ? 0 : Math.sin(t * 1.1 + i) * 0.035;       // floats a little
+      if (window.__renderAngle != null) { p.g.rotation.y = window.__renderAngle; p.g.position.y = 0; }   // only used to make the flipbook pictures
     });
     renderer.setViewport(0, 0, it.w, it.h);
     renderer.setScissor(0, 0, it.w, it.h);
@@ -402,8 +479,10 @@ function showPhoto(el) {
   // if the phone takes the 3D away, bring the drawn pictures back
   gl.addEventListener('webglcontextlost', () => {
     (window.__diag || function () {})('3D was taken away by the phone (context lost)');
+    const els = items.map((it) => it.el);
     items.forEach((it) => { it.el.classList.remove('is-3d'); it.canvas.remove(); });
     items.length = 0;
+    startFlipbooks(els);
   });
 
   need3D.forEach((el) => {

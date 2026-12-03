@@ -26,7 +26,7 @@
     box.textContent = lines.join('\n');
   }
 
-  add('site version: v5');
+  add('site version: v7');
   add('browser: ' + navigator.userAgent);
   add('screen: ' + innerWidth + 'x' + innerHeight + ' @' + (window.devicePixelRatio || 1) + 'x');
   try {
