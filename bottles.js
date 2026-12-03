@@ -90,7 +90,7 @@ function startFlipbooks(els) {
       b.visible = en.isIntersecting;
       if (b.visible && !b.loaded) {
         b.loaded = true;
-        const url = `images/renders/${name}-spin.webp?v=9`;
+        const url = `images/renders/${name}-spin.webp?v=10`;
         const img = new Image();
         img.onload = () => { a.style.backgroundImage = nxt.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
         img.src = url;
@@ -365,10 +365,11 @@ function startFlipbooks(els) {
      page (smooth on phones: nothing is copied). Phones only allow a few 3D
      views, so there are at most POOL of them; a bottle that scrolls away
      lends its view to the next one. Until a bottle has a view, its picture shows. */
-  const POOL = 4;
+  // phones get 3 views, computers 4
+  const POOL = matchMedia('(hover: none), (max-width: 820px)').matches ? 3 : 4;
   const PR = Math.min(window.devicePixelRatio || 1, 2);
   const pool = [];
-  let lost = false;
+  let lost = false, drops = 0;
 
   function newView() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -381,7 +382,17 @@ function startFlipbooks(els) {
     const env = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections
     pmrem.dispose();
     const v = { renderer, env, owner: null, w: 0, h: 0 };
-    renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); giveUp(); });
+    // if the phone drops this view (low memory), throw it away; a new one is made next frame
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      drops++;
+      (window.__diag || function () {})('a 3D view was dropped by the phone (' + drops + ')');
+      const i = pool.indexOf(v);
+      if (i >= 0) pool.splice(i, 1);
+      if (v.owner) { v.owner.view = null; v.owner.el.classList.remove('is-3d'); }
+      renderer.domElement.remove();
+      if (drops > 6) giveUp();   // the phone keeps refusing: use the turning pictures
+    });
     pool.push(v);
     return v;
   }
@@ -445,7 +456,8 @@ function startFlipbooks(els) {
     });
 
     // only draw when it is (nearly) on screen
-    new IntersectionObserver(([en]) => (it.visible = en.isIntersecting), { rootMargin: '150px' }).observe(el);
+    new IntersectionObserver(([en]) => { it.visible = en.isIntersecting; it.ratio = en.intersectionRatio; },
+      { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] }).observe(el);
 
     items.push(it);
     it.fit();
@@ -457,6 +469,10 @@ function startFlipbooks(els) {
   function attach(it) {
     let v = pool.find((p) => !p.owner || !active(p.owner));
     if (!v && pool.length < POOL) { try { v = newView(); } catch (e) { return; } }
+    if (!v) {   // all busy: take the view of the bottle that is least on screen
+      const weakest = pool.reduce((a, b) => ((a.owner.ratio || 0) <= (b.owner.ratio || 0) ? a : b));
+      if ((weakest.owner.ratio || 0) < (it.ratio || 0)) v = weakest;
+    }
     if (!v) return;
     if (v.owner) { v.owner.view = null; v.owner.el.classList.remove('is-3d'); }
     v.owner = it;

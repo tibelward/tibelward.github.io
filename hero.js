@@ -84,7 +84,7 @@ const PIECES = [
     if (s.liquid) box.dataset.liquid = s.liquid;
     // picture of the real 3D bottle, shown when the phone blocks 3D (e.g. iPhone Lockdown Mode)
     box.insertAdjacentHTML('beforeend',
-      `<span class="render" aria-hidden="true" style="--m:url(images/renders/${s.bottle}.png?v=9)"><img src="images/renders/${s.bottle}.png?v=9" alt="" decoding="async"></span>`);
+      `<span class="render" aria-hidden="true" style="--m:url(images/renders/${s.bottle}.png?v=10)"><img src="images/renders/${s.bottle}.png?v=10" alt="" decoding="async"></span>`);
     bottle.appendChild(box);
 
     PIECES[i].forEach(([name, x, y, wd, rot, mirror, where]) => {
