@@ -1,0 +1,349 @@
+/* =====================================================================
+   3D BOTTLES  (made with Three.js, a free 3D library)
+
+   Any element in index.html like this:
+       <div class="three" data-bottle="parfum" data-liquid="#e9b44c"> ... </div>
+   gets a 3D bottle drawn inside it, that turns slowly and can be dragged.
+
+   data-bottle  = which bottle(s): parfum, musk, huile, jar
+                  several at once: data-bottle="huile,jar"
+   data-liquid  = color of the perfume inside (only for "parfum")
+
+   data-photo   = a real photo (e.g. photos/parfum.png). If that file exists,
+                  the PHOTO is shown with a 3D tilt effect instead of the 3D bottle.
+
+   What is inside the div (the drawn picture) is a last backup: it is shown
+   only if there is no photo AND 3D cannot load (no internet, very old phone).
+   ===================================================================== */
+
+/* ---------- PHOTO + 3D TILT EFFECT ---------- */
+function showPhoto(el) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const tilt = document.createElement('div');
+      tilt.className = 'tilt';
+      img.className = 'tilt-img';
+      img.alt = '';   // the box around it already describes the product (aria-label)
+      const shine = document.createElement('div');   // light reflection that follows the mouse
+      shine.className = 'shine';
+      shine.style.maskImage = shine.style.webkitMaskImage = `url("${el.dataset.photo}")`;
+      tilt.append(img, shine);
+      el.appendChild(tilt);
+      el.classList.add('has-photo');
+
+      el.addEventListener('pointermove', (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;   // -0.5 (left) .. 0.5 (right)
+        const y = (e.clientY - r.top) / r.height - 0.5;   // -0.5 (top) .. 0.5 (bottom)
+        tilt.style.setProperty('--rx', `${-y * 18}deg`);
+        tilt.style.setProperty('--ry', `${x * 24}deg`);
+        tilt.style.setProperty('--sx', `${(x + 0.5) * 100}%`);
+        tilt.style.setProperty('--sy', `${(y + 0.5) * 100}%`);
+      });
+      el.addEventListener('pointerleave', () => {
+        tilt.style.setProperty('--rx', '0deg');
+        tilt.style.setProperty('--ry', '0deg');
+      });
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);   // no photo yet → use the 3D bottle
+    img.src = el.dataset.photo;
+  });
+}
+
+(async function () {
+  // 1) real photos first
+  const need3D = [];
+  await Promise.all([...document.querySelectorAll('.three')].map(async (el) => {
+    if (el.dataset.photo && (await showPhoto(el))) return;
+    need3D.push(el);
+  }));
+  if (!need3D.length) return;
+
+  // 2) 3D bottles for the places that have no photo
+  let THREE, RoundedBoxGeometry, RoomEnvironment;
+  try {
+    THREE = await import('three');
+    ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
+    ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
+  } catch (e) {
+    console.warn('3D could not load, showing the drawn pictures instead.', e);
+    return;
+  }
+
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- materials (what each part looks like) ---------- */
+  // polished gold: reflects the studio lights
+  const gold = (rough = 0.3) => new THREE.MeshPhysicalMaterial({
+    color: 0xf0cc85, metalness: 1, roughness: rough, clearcoat: 0.4, clearcoatRoughness: 0.1, envMapIntensity: 1.6,
+  });
+  // glass = 2 layers on the same shape:
+  //  1) a faint tint, so you see the glass body and its edges
+  //  2) a "reflections only" layer (added light), for the bright studio strips
+  const glassBody = (tint = 0xffffff) => new THREE.MeshPhysicalMaterial({
+    color: tint, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.1,
+    depthWrite: false, envMapIntensity: 0.6,
+  });
+  const glassShine = () => new THREE.MeshPhysicalMaterial({
+    color: 0x000000, metalness: 0, roughness: 0.02, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.01,
+    envMapIntensity: 2.4, transparent: true, depthWrite: false,
+    // add the light on top, but keep the see-through parts see-through (no black)
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  // the perfume inside: rich colour, glossy, slightly see-through
+  const liquid = (color) => new THREE.MeshPhysicalMaterial({
+    color, metalness: 0, roughness: 0.08, transparent: true, opacity: 0.9,
+    clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1,
+  });
+  const glossy = (color, rough = 0.22) => new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
+
+  /* ---------- a virtual photo studio: dark room with softbox lights ----------
+     The bottles reflect these bright strips, like in real perfume photos. */
+  function studio() {
+    const room = new THREE.Scene();
+    room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16),
+      new THREE.MeshBasicMaterial({ color: 0x4a3c40, side: THREE.BackSide })));
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(30, 30),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff3e6).multiplyScalar(1.4), side: THREE.DoubleSide }));
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = 9;
+    room.add(ceiling);   // bright ceiling: the tops of the caps catch light
+    const panel = (w, h, x, y, z, color, power) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      room.add(m);
+    };
+    panel(1.8, 10, -6, 1, 3, 0xffffff, 6);     // tall strip light, left
+    panel(1.4, 10, 6, 1, 2, 0xffffff, 5);      // tall strip light, right
+    panel(8, 3, 0, 8, 0, 0xffffff, 2.2);      // big softbox above
+    panel(3, 3, 0, 1, -7, 0xffd9c2, 1.6);     // warm light behind
+    panel(2, 1.2, 3, -2, 6, 0xffe2ec, 1.2);   // small pink fill, front
+    return room;
+  }
+
+  /* ---------- the brand logo (from images/logo-data.js) ---------- */
+  const logoImg = await new Promise((resolve) => {
+    if (!window.LOGO_DATA) return resolve(null);
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => resolve(null);
+    i.src = window.LOGO_DATA;
+  });
+
+  /* ---------- the white label with the brand logo ---------- */
+  function label(name, sub, wide) {
+    const c = document.createElement('canvas');
+    c.width = wide ? 900 : 512;
+    c.height = wide ? 500 : 640;
+    const g = c.getContext('2d');
+    const W = c.width, H = c.height;
+    g.fillStyle = '#fbf7f2'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#c9a45c'; g.lineWidth = 5; g.strokeRect(22, 22, W - 44, H - 44);
+    g.textAlign = 'center';
+    // the brand logo (WB + flowers + TIB EL WARD)
+    if (logoImg) {
+      // cut away the empty space around the logo, keep the WB + flowers + name
+      const lw = logoImg.width, lh = logoImg.height;
+      const sx = lw * 0.08, sy = lh * 0.26, sw = lw * 0.84, sh = lh * 0.5;
+      const dw = Math.min(W * 0.82, (H * 0.55) * (sw / sh));
+      const dh = dw * (sh / sw);
+      g.drawImage(logoImg, sx, sy, sw, sh, (W - dw) / 2, H * 0.1, dw, dh);
+    } else {
+      g.fillStyle = '#3a2a30';
+      g.font = `${wide ? 44 : 38}px Georgia, serif`;
+      g.fillText('TIB EL WARD', W / 2, H * 0.5);
+    }
+    // product name
+    g.fillStyle = '#a8325e';
+    g.font = `italic ${wide ? 56 : 46}px Georgia, serif`;
+    g.fillText(name, W / 2, H * 0.75);
+    g.fillStyle = '#8a7078';
+    g.font = `${wide ? 30 : 26}px Georgia, serif`;
+    g.fillText(sub, W / 2, H * 0.86);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 });
+  }
+
+  /* ---------- soft shadow under a bottle ---------- */
+  function shadow(size) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(0,0,0,0.45)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size * 0.6),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.002;
+    return m;
+  }
+
+  const box = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 4, r);
+  const cyl = (r, h, open, start, len) => new THREE.CylinderGeometry(r, r, h, 48, 1, !!open, start, len);
+  function addGlass(group, geo, y, z = 0, x = 0, tint) {
+    const body = add(group, geo, glassBody(tint), y, z, x);
+    const shine = add(group, geo, glassShine(), y, z, x);
+    body.renderOrder = 2; shine.renderOrder = 3;   // drawn after what is inside the glass
+  }
+  function add(group, geo, mat, y, z = 0, x = 0) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    group.add(m);
+    return m;
+  }
+
+  /* ---------- the bottles (every bottle stands on y = 0) ---------- */
+  const BUILD = {
+    // Main perfume: rectangular glass with a thick base and a square gold cap
+    parfum(color = '#e9b44c') {
+      const g = new THREE.Group();
+      add(g, box(1.22, 1.42, 0.52, 0.05), liquid(color), 0.98);         // perfume (above the thick glass base)
+      addGlass(g, box(1.42, 1.82, 0.74, 0.12), 0.91, 0, 0, 0xfff4e0);  // glass, with a thick base
+      add(g, cyl(0.025, 1.55), glossy(0xf5f0ea, 0.4), 1.05);           // thin tube inside
+      add(g, cyl(0.17, 0.1), gold(0.12), 1.86);                        // gold collar
+      add(g, cyl(0.13, 0.14), gold(0.2), 1.95);                        // neck
+      add(g, box(0.64, 0.64, 0.64, 0.09), gold(0.14), 2.33);           // square gold cap
+      add(g, box(0.66, 0.05, 0.66, 0.02), gold(0.3), 2.03);            // thin ring under the cap
+      add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
+      g.add(shadow(2.2));
+      return { g, w: 1.42, h: 2.68 };
+    },
+
+    // Pack of 4 small musks with gold caps
+    musk() {
+      const g = new THREE.Group();
+      const colors = ['#f6f1e7', '#f2b3c4', '#e6bd6e', '#efe6f2'];
+      colors.forEach((c, i) => {
+        const x = (i - 1.5) * 0.56;
+        add(g, cyl(0.165, 0.86), liquid(c), 0.6, 0, x);                // musk inside
+        addGlass(g, cyl(0.21, 1.1), 0.55, 0, x);                       // glass vial, thick bottom
+        add(g, cyl(0.13, 0.1), gold(0.12), 1.14, 0, x);                // collar
+        add(g, cyl(0.2, 0.5), gold(0.18), 1.42, 0, x);                 // gold cap
+        add(g, cyl(0.205, 0.03), gold(0.35), 1.2, 0, x);               // ring at the bottom of the cap
+      });
+      g.add(shadow(3));
+      return { g, w: 2.1, h: 1.7 };
+    },
+
+    // Nail oil: small square glass with a black brush cap
+    huile() {
+      const g = new THREE.Group();
+      add(g, box(0.66, 0.7, 0.66, 0.05), liquid('#e8c35a'), 0.52);
+      addGlass(g, box(0.82, 0.96, 0.82, 0.1), 0.48, 0, 0, 0xfff6dc);
+      add(g, cyl(0.19, 0.1), gold(), 1.0);
+      add(g, cyl(0.17, 0.9), glossy(0x161616, 0.12), 1.5);
+      add(g, new THREE.PlaneGeometry(0.62, 0.7), label('Huile', 'fortifiante'), 0.46, 0.412);
+      g.add(shadow(1.4));
+      return { g, w: 0.82, h: 1.95 };
+    },
+
+    // Pink body-butter jar
+    jar() {
+      const g = new THREE.Group();
+      add(g, cyl(0.75, 0.78), glossy(0xf4a3bb), 0.39);                 // pink jar
+      add(g, cyl(0.76, 0.05), gold(), 0.8);                            // gold ring
+      add(g, cyl(0.78, 0.3), glossy(0xfbf7f2), 0.97);                  // white lid
+      add(g, cyl(0.753, 0.5, true, -0.65, 1.3), label('Beurre corporel', 'Tib El Ward', true), 0.4); // label
+      g.add(shadow(2));
+      return { g, w: 1.56, h: 1.12 };
+    },
+  };
+
+  /* ---------- put a 3D scene inside each .three element ---------- */
+  function mount(el) {
+    const types = el.dataset.bottle.split(',').map((s) => s.trim());
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections
+    const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 5, 5); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffc4d4, 1.4); rim.position.set(-4, 3, -3); scene.add(rim);
+
+    // build the bottles and place them side by side
+    const parts = types.map((t) => BUILD[t](el.dataset.liquid));
+    const gap = 0.45;
+    const totalW = parts.reduce((s, p) => s + p.w, 0) + gap * (parts.length - 1);
+    const maxH = Math.max(...parts.map((p) => p.h));
+    const root = new THREE.Group();
+    let x = -totalW / 2;
+    parts.forEach((p) => { p.g.position.x = x + p.w / 2; x += p.w + gap; root.add(p.g); });
+    root.position.y = -maxH / 2;
+    scene.add(root);
+
+    // camera far enough to see everything
+    const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+    const fit = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const dist = Math.max((maxH * 1.6) / (2 * t), (totalW * 1.5) / (2 * t * camera.aspect));
+      camera.position.set(0, maxH * 0.15, dist);
+      camera.lookAt(0, 0, 0);
+      camera.updateProjectionMatrix();
+    };
+    new ResizeObserver(fit).observe(el);
+    fit();
+
+    // a full turn when its hero slide appears (hero.js sends 'spin')
+    let spinAt = -1e9;
+    el.addEventListener('spin', () => (spinAt = performance.now()));
+
+    // drag with mouse or finger to spin
+    let drag = 0, down = false, lastX = 0;
+    el.addEventListener('pointerdown', (e) => { down = true; lastX = e.clientX; });
+    window.addEventListener('pointerup', () => (down = false));
+    window.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      drag += (e.clientX - lastX) * 0.01;
+      lastX = e.clientX;
+    });
+
+    // only animate when it is on screen (saves battery)
+    let visible = true;
+    const slide = el.closest('.ps-slide');
+    new IntersectionObserver(([en]) => (visible = en.isIntersecting)).observe(el);
+
+    el.appendChild(renderer.domElement);
+    const start = performance.now() + Math.random() * 4000;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (!visible) return;
+      if (slide && !slide.classList.contains('on')) return;   // hidden hero slide: don't draw
+      const t = (now - start) / 1000;
+      // people who asked for less motion: the bottle only turns when dragged
+      const k = Math.min(1, (now - spinAt) / 1600);
+      const spin = calm ? 0 : -Math.PI * 2 * Math.pow(1 - k, 3);          // fast turn that slows down
+      parts.forEach((p, i) => {
+        p.g.rotation.y = (calm ? 0 : Math.sin(t * 0.45 + i) * 0.5) + drag + spin;
+        p.g.position.y = calm ? 0 : Math.sin(t * 1.1 + i) * 0.035;       // floats a little
+      });
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(frame);
+    el.classList.add('is-3d');   // hides the backup picture
+  }
+
+  need3D.forEach((el) => {
+    try { mount(el); } catch (e) { console.warn('3D failed for', el, e); }
+  });
+})();

@@ -1,0 +1,19 @@
+PUT THE PRODUCT PHOTOS IN THIS FOLDER
+
+1. Take a photo of each product on a plain background, in daylight.
+2. Remove the background for free on remove.bg, Photoroom or Canva.
+3. Save each one as a PNG with EXACTLY these names:
+
+   hero.png    -> the big picture at the top of the page (her best perfume)
+   about.png   -> the picture in "La maison" (for example 2-3 products together)
+   parfum.png  -> card "Eau de parfum"
+   musk.png    -> card "Pack Musks"
+   huile.png   -> card "Huile fortifiante"
+   jar.png     -> card "Beurre corporel"
+
+4. Refresh the site (F5). The photo replaces the 3D bottle automatically,
+   with the 3D tilt effect.
+
+If a photo is missing, the site simply shows the 3D bottle for that place.
+To add a new product, use any name (e.g. rose.png) and write it in index.html:
+   data-photo="photos/rose.png"
