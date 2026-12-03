@@ -68,11 +68,14 @@ function startFlipbooks(els) {
     const name = el.dataset.bottle.includes(',') ? 'about' : el.dataset.bottle.trim();
     const size = FLIP_SIZE[name];
     if (!size) return;
+    // two layers: the nearest picture, and the next one fading in on top,
+    // so the turn is smooth instead of jumping 10 degrees at a time
     const flip = document.createElement('div');
     flip.className = 'flip';
-    flip.style.backgroundSize = `${COLS * 100}% ${ROWS * 100}%`;
+    const a = document.createElement('div'), nxt = document.createElement('div');
+    [a, nxt].forEach((d) => { d.className = 'flip-layer'; d.style.backgroundSize = `${COLS * 100}% ${ROWS * 100}%`; flip.appendChild(d); });
     span.appendChild(flip);
-    const b = { el, span, flip, size, name, loaded: false, visible: false, drag: 0, spinAt: -1e9,
+    const b = { el, span, flip, a, nxt, size, name, loaded: false, visible: false, drag: 0, spinAt: -1e9,
       slide: el.closest('.ps-slide'), start: performance.now() + Math.random() * 4000 };
     const fit = () => {   // biggest box with the picture's shape that fits
       const w = span.clientWidth, h = span.clientHeight;
@@ -87,9 +90,9 @@ function startFlipbooks(els) {
       b.visible = en.isIntersecting;
       if (b.visible && !b.loaded) {
         b.loaded = true;
-        const url = `images/renders/${name}-spin.webp?v=7`;
+        const url = `images/renders/${name}-spin.webp?v=8`;
         const img = new Image();
-        img.onload = () => { flip.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
+        img.onload = () => { a.style.backgroundImage = nxt.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
         img.src = url;
       }
     }, { rootMargin: '300px' }).observe(el);
@@ -115,8 +118,11 @@ function startFlipbooks(els) {
       const spin = calm ? 0 : -Math.PI * 2 * Math.pow(1 - k, 3);
       const angle = (calm ? 0 : Math.sin(t * 0.45) * 0.5) + b.drag + spin;
       const turn = ((angle / (Math.PI * 2)) % 1 + 1) % 1;
-      const f = Math.round(turn * N) % N;
-      b.flip.style.backgroundPosition = `${(f % COLS) * 100 / (COLS - 1)}% ${Math.floor(f / COLS) * 100 / (ROWS - 1)}%`;
+      const pos = turn * N, f = Math.floor(pos) % N, g = (f + 1) % N;
+      const at = (n) => `${(n % COLS) * 100 / (COLS - 1)}% ${Math.floor(n / COLS) * 100 / (ROWS - 1)}%`;
+      b.a.style.backgroundPosition = at(f);
+      b.nxt.style.backgroundPosition = at(g);
+      b.nxt.style.opacity = (pos - Math.floor(pos)).toFixed(3);
       b.flip.style.transform = calm ? '' : `translateY(${Math.sin(t * 1.1) * 2.2}%)`;
     }
   }
@@ -354,42 +360,45 @@ function startFlipbooks(els) {
     },
   };
 
-  /* ---------- one shared 3D engine for every bottle ----------
-     Phones only allow a few 3D views at once and silently drop the rest,
-     so ONE hidden renderer draws each bottle in turn and copies the
-     picture into a plain canvas inside each .three element. */
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  } catch (e) {
+  /* ---------- a small pool of 3D views ----------
+     Each bottle on screen gets its own 3D view that draws straight onto the
+     page (smooth on phones: nothing is copied). Phones only allow a few 3D
+     views, so there are at most POOL of them; a bottle that scrolls away
+     lends its view to the next one. Until a bottle has a view, its picture shows. */
+  const POOL = 4;
+  const PR = Math.min(window.devicePixelRatio || 1, 2);
+  const pool = [];
+  let lost = false;
+
+  function newView() {
+    const renderer = new THREE.WebGLRenderer({ antialias: PR < 2, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(PR);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x000000, 0);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections
+    pmrem.dispose();
+    const v = { renderer, env, owner: null, w: 0, h: 0 };
+    renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); giveUp(); });
+    pool.push(v);
+    return v;
+  }
+
+  // test once that 3D really works here
+  try { newView(); } catch (e) {
     console.warn('3D not available, showing the turning pictures instead.', e);
     startFlipbooks(need3D);
     return;
   }
-  (window.__diag || function () {})('3D renderer ready');
-  const PR = Math.min(window.devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(PR);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.setClearColor(0x000000, 0);
-  renderer.setScissorTest(true);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envMap = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections, shared
-  const gl = renderer.domElement;
+  (window.__diag || function () {})('3D views ready (pool of ' + POOL + ')');
 
   const items = [];
-  let bufW = 0, bufH = 0;
-  function sizeBuffer() {
-    const w = Math.max(1, ...items.map((it) => it.w));
-    const h = Math.max(1, ...items.map((it) => it.h));
-    if (w !== bufW || h !== bufH) { bufW = w; bufH = h; renderer.setSize(w, h, false); }
-  }
 
   function mount(el) {
     const types = el.dataset.bottle.split(',').map((s) => s.trim());
     const scene = new THREE.Scene();
-    scene.environment = envMap;
     const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 5, 5); scene.add(key);
     const rim = new THREE.DirectionalLight(0xffc4d4, 1.4); rim.position.set(-4, 3, -3); scene.add(rim);
 
@@ -404,26 +413,22 @@ function startFlipbooks(els) {
     root.position.y = -maxH / 2;
     scene.add(root);
 
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-    const it = { el, scene, camera, parts, canvas, ctx, w: 0, h: 0, visible: true, spinAt: -1e9, drag: 0,
+    const it = { el, scene, camera, parts, view: null, w: 0, h: 0, visible: false, spinAt: -1e9, drag: 0,
       slide: el.closest('.ps-slide'), start: performance.now() + Math.random() * 4000 };
 
-    const fit = () => {
+    it.fit = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
       it.w = w; it.h = h;
-      canvas.width = Math.round(w * PR); canvas.height = Math.round(h * PR);
       camera.aspect = w / h;
       const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = Math.max((maxH * 1.6) / (2 * t), (totalW * 1.5) / (2 * t * camera.aspect));
       camera.position.set(0, maxH * 0.15, dist);
       camera.lookAt(0, 0, 0);
       camera.updateProjectionMatrix();
-      sizeBuffer();
     };
-    new ResizeObserver(fit).observe(el);
+    new ResizeObserver(it.fit).observe(el);
 
     // a full turn when its hero slide appears (hero.js sends 'spin')
     el.addEventListener('spin', () => (it.spinAt = performance.now()));
@@ -439,16 +444,31 @@ function startFlipbooks(els) {
       lastX = e.clientX;
     });
 
-    // only draw when it is on screen (saves battery)
-    new IntersectionObserver(([en]) => (it.visible = en.isIntersecting)).observe(el);
+    // only draw when it is (nearly) on screen
+    new IntersectionObserver(([en]) => (it.visible = en.isIntersecting), { rootMargin: '150px' }).observe(el);
 
-    el.appendChild(canvas);
     items.push(it);
-    fit();
-    el.classList.add('is-3d');   // hides the backup picture
+    it.fit();
+  }
+
+  const active = (it) => it.visible && it.w && (!it.slide || it.slide.classList.contains('on'));
+
+  // give this bottle a 3D view: a free one, a new one, or one from a bottle that is away
+  function attach(it) {
+    let v = pool.find((p) => !p.owner || !active(p.owner));
+    if (!v && pool.length < POOL) { try { v = newView(); } catch (e) { return; } }
+    if (!v) return;
+    if (v.owner) { v.owner.view = null; v.owner.el.classList.remove('is-3d'); }
+    v.owner = it;
+    it.view = v;
+    it.el.appendChild(v.renderer.domElement);
+    it.el.classList.add('is-3d');   // hides the picture
+    it.scene.environment = v.env;
   }
 
   function draw(it, now) {
+    const v = it.view;
+    if (v.w !== it.w || v.h !== it.h) { v.w = it.w; v.h = it.h; v.renderer.setSize(it.w, it.h, false); }
     const t = (now - it.start) / 1000;
     // people who asked for less motion: the bottle only turns when dragged
     const k = Math.min(1, (now - it.spinAt) / 1600);
@@ -458,32 +478,28 @@ function startFlipbooks(els) {
       p.g.position.y = calm ? 0 : Math.sin(t * 1.1 + i) * 0.035;       // floats a little
       if (window.__renderAngle != null) { p.g.rotation.y = window.__renderAngle; p.g.position.y = 0; }   // only used to make the flipbook pictures
     });
-    renderer.setViewport(0, 0, it.w, it.h);
-    renderer.setScissor(0, 0, it.w, it.h);
-    renderer.render(it.scene, it.camera);
-    // the picture sits in the bottom-left corner of the shared canvas
-    const sw = it.canvas.width, sh = it.canvas.height;
-    it.ctx.clearRect(0, 0, sw, sh);
-    it.ctx.drawImage(gl, 0, gl.height - sh, sw, sh, 0, 0, sw, sh);
+    v.renderer.render(it.scene, it.camera);
   }
 
   function frame(now) {
+    if (lost) return;
     requestAnimationFrame(frame);
     for (const it of items) {
-      if (!it.visible || !it.w) continue;
-      if (it.slide && !it.slide.classList.contains('on')) continue;   // hidden hero slide
-      draw(it, now);
+      if (!active(it)) continue;
+      if (!it.view) attach(it);
+      if (it.view) draw(it, now);
     }
   }
 
-  // if the phone takes the 3D away, bring the drawn pictures back
-  gl.addEventListener('webglcontextlost', () => {
+  // if the phone takes the 3D away, the turning pictures take over
+  function giveUp() {
+    if (lost) return;
+    lost = true;
     (window.__diag || function () {})('3D was taken away by the phone (context lost)');
-    const els = items.map((it) => it.el);
-    items.forEach((it) => { it.el.classList.remove('is-3d'); it.canvas.remove(); });
-    items.length = 0;
-    startFlipbooks(els);
-  });
+    pool.forEach((v) => v.renderer.domElement.remove());
+    items.forEach((it) => it.el.classList.remove('is-3d'));
+    startFlipbooks(items.map((it) => it.el));
+  }
 
   need3D.forEach((el) => {
     try { mount(el); } catch (e) { console.warn('3D failed for', el, e); }

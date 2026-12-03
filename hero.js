@@ -84,7 +84,7 @@ const PIECES = [
     if (s.liquid) box.dataset.liquid = s.liquid;
     // picture of the real 3D bottle, shown when the phone blocks 3D (e.g. iPhone Lockdown Mode)
     box.insertAdjacentHTML('beforeend',
-      `<span class="render" aria-hidden="true" style="--m:url(images/renders/${s.bottle}.png?v=7)"><img src="images/renders/${s.bottle}.png?v=7" alt="" decoding="async"></span>`);
+      `<span class="render" aria-hidden="true" style="--m:url(images/renders/${s.bottle}.png?v=8)"><img src="images/renders/${s.bottle}.png?v=8" alt="" decoding="async"></span>`);
     bottle.appendChild(box);
 
     PIECES[i].forEach(([name, x, y, wd, rot, mirror, where]) => {
@@ -252,7 +252,8 @@ const PIECES = [
     rain.className = 'ps-rain';
     rain.setAttribute('aria-hidden', 'true');
     const kinds = ['petal', 'cosmos', 'petal', 'passion'];
-    for (let i = 0; i < 14; i++) {
+    const phone = matchMedia('(hover: none), (max-width: 820px)').matches;
+    for (let i = 0; i < (phone ? 6 : 14); i++) {
       const p = document.createElement('img');
       p.src = FLOWERS[kinds[i % kinds.length]];
       p.alt = '';
