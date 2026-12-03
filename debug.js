@@ -1,5 +1,5 @@
 /* Phone check: open the site with ?debug at the end of the link
-   (https://tib-el-ward.github.io/?debug) and a box shows what works.
+   (https://tibelward.github.io/?debug) and a box shows what works.
    Normal visitors never see it. Plain old JavaScript so it runs everywhere. */
 (function () {
   var on = /debug/.test(location.search);
