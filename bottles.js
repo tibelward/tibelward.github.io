@@ -80,6 +80,7 @@ function showPhoto(el) {
     }
   }
 
+  (window.__diag || function () {})('3D library loaded: three r' + THREE.REVISION);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- materials (what each part looks like) ---------- */
@@ -280,6 +281,7 @@ function showPhoto(el) {
     console.warn('3D not available, showing the drawn pictures instead.', e);
     return;
   }
+  (window.__diag || function () {})('3D renderer ready');
   const PR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(PR);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -390,6 +392,7 @@ function showPhoto(el) {
 
   // if the phone takes the 3D away, bring the drawn pictures back
   gl.addEventListener('webglcontextlost', () => {
+    (window.__diag || function () {})('3D was taken away by the phone (context lost)');
     items.forEach((it) => { it.el.classList.remove('is-3d'); it.canvas.remove(); });
     items.length = 0;
   });
