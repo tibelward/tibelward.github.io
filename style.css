@@ -694,6 +694,30 @@ footer .copy { font-size: 0.8rem; color: rgba(255,255,255,0.55); }
   nav a:not(.nav-cta) { display: none; }  /* hide menu links on phones, keep "Commander" */
 }
 
-/* drawn backup bottle in the hero (only seen when the phone cannot show 3D) */
-.ps-bottle:not(.is-3d):not(.has-photo) > .ps-fallback { display: block; }
-.ps-bottle .ps-fallback { position: absolute; left: 50%; top: 50%; width: 42%; height: 62%; transform: translate(-50%, -46%); }
+/* Picture of the real 3D bottle: shown when the phone blocks 3D
+   (iPhone Lockdown Mode, very old phones). It floats, sways and catches light. */
+.three > .render { position: absolute; inset: 6% 8%; display: block; perspective: 900px; pointer-events: none; }
+.ps-bottle > .render { inset: 4% 14%; }
+.three.is-3d > .render, .three.has-photo > .render { display: none; }
+.render img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  filter: drop-shadow(0 22px 26px rgba(40, 8, 22, 0.35));
+  animation: render-float 6s ease-in-out infinite;
+}
+.render::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.55) 48%, transparent 60%) no-repeat;
+  background-size: 260% 100%;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat;
+  animation: render-shine 5s ease-in-out infinite, render-float 6s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+@keyframes render-float {
+  0%, 100% { transform: translateY(0) rotateY(-7deg) rotateZ(-0.6deg); }
+  50%      { transform: translateY(-3%) rotateY(7deg) rotateZ(0.6deg); }
+}
+@keyframes render-shine {
+  0%, 30%  { background-position: 120% 0; }
+  70%, 100% { background-position: -20% 0; }
+}
+@media (prefers-reduced-motion: reduce) { .render img, .render::after { animation: none; } }

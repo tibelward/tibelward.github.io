@@ -62,6 +62,15 @@ function showPhoto(el) {
   if (!need3D.length) return;
 
   // 2) 3D bottles for the places that have no photo
+  // phones that block 3D (e.g. iPhone Lockdown Mode) keep the bottle pictures
+  try {
+    const t = document.createElement('canvas');
+    if (!(t.getContext('webgl2') || t.getContext('webgl'))) {
+      (window.__diag || function () {})('3D blocked on this phone: showing bottle pictures');
+      return;
+    }
+  } catch (e) { return; }
+
   // the 3D library lives in the site itself (vendor/), so it works on older
   // iPhones too; the CDN copy is only a backup (e.g. when opened as a file)
   let THREE, RoundedBoxGeometry;
