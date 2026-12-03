@@ -261,19 +261,40 @@ function showPhoto(el) {
     },
   };
 
-  /* ---------- put a 3D scene inside each .three element ---------- */
+  /* ---------- one shared 3D engine for every bottle ----------
+     Phones only allow a few 3D views at once and silently drop the rest,
+     so ONE hidden renderer draws each bottle in turn and copies the
+     picture into a plain canvas inside each .three element. */
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (e) {
+    console.warn('3D not available, showing the drawn pictures instead.', e);
+    return;
+  }
+  const PR = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(PR);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.setClearColor(0x000000, 0);
+  renderer.setScissorTest(true);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envMap = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections, shared
+  const gl = renderer.domElement;
+
+  const items = [];
+  let bufW = 0, bufH = 0;
+  function sizeBuffer() {
+    const w = Math.max(1, ...items.map((it) => it.w));
+    const h = Math.max(1, ...items.map((it) => it.h));
+    if (w !== bufW || h !== bufH) { bufW = w; bufH = h; renderer.setSize(w, h, false); }
+  }
+
   function mount(el) {
     const types = el.dataset.bottle.split(',').map((s) => s.trim());
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections
+    scene.environment = envMap;
     const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 5, 5); scene.add(key);
     const rim = new THREE.DirectionalLight(0xffc4d4, 1.4); rim.position.set(-4, 3, -3); scene.add(rim);
 
@@ -288,62 +309,85 @@ function showPhoto(el) {
     root.position.y = -maxH / 2;
     scene.add(root);
 
-    // camera far enough to see everything
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+    const it = { el, scene, camera, parts, canvas, ctx, w: 0, h: 0, visible: true, spinAt: -1e9, drag: 0,
+      slide: el.closest('.ps-slide'), start: performance.now() + Math.random() * 4000 };
+
     const fit = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
-      renderer.setSize(w, h);
+      it.w = w; it.h = h;
+      canvas.width = Math.round(w * PR); canvas.height = Math.round(h * PR);
       camera.aspect = w / h;
       const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const dist = Math.max((maxH * 1.6) / (2 * t), (totalW * 1.5) / (2 * t * camera.aspect));
       camera.position.set(0, maxH * 0.15, dist);
       camera.lookAt(0, 0, 0);
       camera.updateProjectionMatrix();
+      sizeBuffer();
     };
     new ResizeObserver(fit).observe(el);
-    fit();
 
     // a full turn when its hero slide appears (hero.js sends 'spin')
-    let spinAt = -1e9;
-    el.addEventListener('spin', () => (spinAt = performance.now()));
+    el.addEventListener('spin', () => (it.spinAt = performance.now()));
 
     // drag with mouse or finger to spin
-    let drag = 0, down = false, lastX = 0;
+    let down = false, lastX = 0;
     el.addEventListener('pointerdown', (e) => { down = true; lastX = e.clientX; });
     window.addEventListener('pointerup', () => (down = false));
+    window.addEventListener('pointercancel', () => (down = false));
     window.addEventListener('pointermove', (e) => {
       if (!down) return;
-      drag += (e.clientX - lastX) * 0.01;
+      it.drag += (e.clientX - lastX) * 0.01;
       lastX = e.clientX;
     });
 
-    // only animate when it is on screen (saves battery)
-    let visible = true;
-    const slide = el.closest('.ps-slide');
-    new IntersectionObserver(([en]) => (visible = en.isIntersecting)).observe(el);
+    // only draw when it is on screen (saves battery)
+    new IntersectionObserver(([en]) => (it.visible = en.isIntersecting)).observe(el);
 
-    el.appendChild(renderer.domElement);
-    const start = performance.now() + Math.random() * 4000;
-    function frame(now) {
-      requestAnimationFrame(frame);
-      if (!visible) return;
-      if (slide && !slide.classList.contains('on')) return;   // hidden hero slide: don't draw
-      const t = (now - start) / 1000;
-      // people who asked for less motion: the bottle only turns when dragged
-      const k = Math.min(1, (now - spinAt) / 1600);
-      const spin = calm ? 0 : -Math.PI * 2 * Math.pow(1 - k, 3);          // fast turn that slows down
-      parts.forEach((p, i) => {
-        p.g.rotation.y = (calm ? 0 : Math.sin(t * 0.45 + i) * 0.5) + drag + spin;
-        p.g.position.y = calm ? 0 : Math.sin(t * 1.1 + i) * 0.035;       // floats a little
-      });
-      renderer.render(scene, camera);
-    }
-    requestAnimationFrame(frame);
+    el.appendChild(canvas);
+    items.push(it);
+    fit();
     el.classList.add('is-3d');   // hides the backup picture
   }
+
+  function draw(it, now) {
+    const t = (now - it.start) / 1000;
+    // people who asked for less motion: the bottle only turns when dragged
+    const k = Math.min(1, (now - it.spinAt) / 1600);
+    const spin = calm ? 0 : -Math.PI * 2 * Math.pow(1 - k, 3);          // fast turn that slows down
+    it.parts.forEach((p, i) => {
+      p.g.rotation.y = (calm ? 0 : Math.sin(t * 0.45 + i) * 0.5) + it.drag + spin;
+      p.g.position.y = calm ? 0 : Math.sin(t * 1.1 + i) * 0.035;       // floats a little
+    });
+    renderer.setViewport(0, 0, it.w, it.h);
+    renderer.setScissor(0, 0, it.w, it.h);
+    renderer.render(it.scene, it.camera);
+    // the picture sits in the bottom-left corner of the shared canvas
+    const sw = it.canvas.width, sh = it.canvas.height;
+    it.ctx.clearRect(0, 0, sw, sh);
+    it.ctx.drawImage(gl, 0, gl.height - sh, sw, sh, 0, 0, sw, sh);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    for (const it of items) {
+      if (!it.visible || !it.w) continue;
+      if (it.slide && !it.slide.classList.contains('on')) continue;   // hidden hero slide
+      draw(it, now);
+    }
+  }
+
+  // if the phone takes the 3D away, bring the drawn pictures back
+  gl.addEventListener('webglcontextlost', () => {
+    items.forEach((it) => { it.el.classList.remove('is-3d'); it.canvas.remove(); });
+    items.length = 0;
+  });
 
   need3D.forEach((el) => {
     try { mount(el); } catch (e) { console.warn('3D failed for', el, e); }
   });
+  requestAnimationFrame(frame);
 })();
