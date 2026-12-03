@@ -82,6 +82,12 @@ const PIECES = [
     box.dataset.photo = s.photo;
     box.dataset.bottle = s.bottle;
     if (s.liquid) box.dataset.liquid = s.liquid;
+    // drawn backup bottle, shown if the phone cannot do 3D
+    const FALLBACK = { parfum: ['bottle-tall', '#c9a04e'], musk: ['bottle-round', '#e58aa5'],
+      huile: ['bottle-facet', '#d9b04e'], jar: ['bottle-round', '#e58aa5'] };
+    const [sym, col] = FALLBACK[s.bottle] || FALLBACK.parfum;
+    box.insertAdjacentHTML('beforeend',
+      `<svg aria-hidden="true" class="bottle ps-fallback" style="color:${col}"><use href="#${sym}"/></svg>`);
     bottle.appendChild(box);
 
     PIECES[i].forEach(([name, x, y, wd, rot, mirror, where]) => {

@@ -62,14 +62,22 @@ function showPhoto(el) {
   if (!need3D.length) return;
 
   // 2) 3D bottles for the places that have no photo
-  let THREE, RoundedBoxGeometry, RoomEnvironment;
+  // the 3D library lives in the site itself (vendor/), so it works on older
+  // iPhones too; the CDN copy is only a backup (e.g. when opened as a file)
+  let THREE, RoundedBoxGeometry;
+  const v = new URL('vendor/', document.currentScript ? document.currentScript.src : location.href);
   try {
-    THREE = await import('three');
-    ({ RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js'));
-    ({ RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'));
+    THREE = await import(new URL('three.module.js', v).href);
+    ({ RoundedBoxGeometry } = await import(new URL('RoundedBoxGeometry.js', v).href));
   } catch (e) {
-    console.warn('3D could not load, showing the drawn pictures instead.', e);
-    return;
+    try {
+      const cdn = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
+      THREE = await import(cdn + 'build/three.module.js');
+      ({ RoundedBoxGeometry } = await import(cdn + 'examples/jsm/geometries/RoundedBoxGeometry.js'));
+    } catch (e2) {
+      console.warn('3D could not load, showing the drawn pictures instead.', e2);
+      return;
+    }
   }
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -267,7 +275,7 @@ function showPhoto(el) {
      picture into a plain canvas inside each .three element. */
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   } catch (e) {
     console.warn('3D not available, showing the drawn pictures instead.', e);
     return;

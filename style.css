@@ -77,7 +77,7 @@ html { background: #4a1730; }   /* same as the first slide: no white flash while
   left: calc(var(--u) * 400px); top: calc(var(--u) * 50px);
   width: calc(var(--u) * 640px); height: calc(var(--u) * 740px);
 }
-.ps-bottle > svg { display: none; }
+.ps-bottle > svg:not(.ps-fallback) { display: none; }
 
 /* floating flowers */
 .ps-piece { position: absolute; }
@@ -693,3 +693,7 @@ footer .copy { font-size: 0.8rem; color: rgba(255,255,255,0.55); }
   nav { gap: 16px; }
   nav a:not(.nav-cta) { display: none; }  /* hide menu links on phones, keep "Commander" */
 }
+
+/* drawn backup bottle in the hero (only seen when the phone cannot show 3D) */
+.ps-bottle:not(.is-3d):not(.has-photo) > .ps-fallback { display: block; }
+.ps-bottle .ps-fallback { position: absolute; left: 50%; top: 50%; width: 42%; height: 62%; transform: translate(-50%, -46%); }
