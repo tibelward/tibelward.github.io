@@ -309,7 +309,7 @@ function startFlipbooks(els) {
     // Main perfume: rectangular glass with a thick base and a square gold cap
     parfum(color = '#e9b44c') {
       const g = new THREE.Group();
-      add(g, box(1.22, 1.42, 0.52, 0.05), liquid(color), 0.98);         // perfume (above the thick glass base)
+      const juice = add(g, box(1.22, 1.42, 0.52, 0.05), liquid(color), 0.98);   // perfume (above the thick glass base)
       addGlass(g, box(1.42, 1.82, 0.74, 0.12), 0.91, 0, 0, 0xfff4e0);  // glass, with a thick base
       add(g, cyl(0.025, 1.55), glossy(0xf5f0ea, 0.4), 1.05);           // thin tube inside
       add(g, cyl(0.17, 0.1), gold(0.12), 1.86);                        // gold collar
@@ -328,7 +328,7 @@ function startFlipbooks(els) {
       g.add(cap);
       add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
       g.add(shadow(2.2));
-      return { g, w: 1.42, h: 2.68, cap, pump, nozzle: new THREE.Vector3(0.13, 2.19, 0) };
+      return { g, w: 1.42, h: 2.68, cap, pump, juice, nozzle: new THREE.Vector3(0.13, 2.19, 0) };
     },
 
     // Pack of 4 small musks with gold caps
@@ -423,6 +423,7 @@ function startFlipbooks(els) {
     const scene = new THREE.Scene();
     const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 5, 5); scene.add(key);
     const rim = new THREE.DirectionalLight(0xffc4d4, 1.4); rim.position.set(-4, 3, -3); scene.add(rim);
+    const back = new THREE.DirectionalLight(0xffc4d4, 0); back.position.set(3, 2, -5); scene.add(back);
 
     // build the bottles and place them side by side
     const parts = types.map((t) => BUILD[t](el.dataset.liquid));
@@ -437,7 +438,7 @@ function startFlipbooks(els) {
 
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
     const it = { el, scene, camera, parts, view: null, w: 0, h: 0, visible: false, spinAt: -1e9, drag: 0,
-      slide: el.closest('.ps-slide'), start: performance.now() + Math.random() * 4000 };
+      slide: el.closest('.ps-slide'), start: performance.now() + Math.random() * 4000, rim, back };
 
     it.fit = () => {
       const w = el.clientWidth, h = el.clientHeight;
@@ -542,7 +543,7 @@ function startFlipbooks(els) {
     const P = window.__bottlePose;
     if (!P || !it.k) return;
     const t = (now - it.start) / 1000, idle = calm ? 0 : 1;
-    const B = it.parts[0], root = B.g.parent;
+    const B = it.parts[0], root = B.g.parent, m = it.mist;
     const BODY = 2.68;   // bottle height in 3D units (with its cap)
 
     // where on the screen, and how big
@@ -561,13 +562,21 @@ function startFlipbooks(els) {
     B.cap.position.set(-away * P.capX * px, open * 0.85 + away * P.capY * px + idle * away * Math.sin(t * 1.3) * 0.05, away * 0.35);
     B.cap.rotation.set(away * 0.3, open * Math.PI * 1.25 + idle * away * Math.sin(t * 0.7) * 0.15, away * 0.45);
 
+    // colours: the perfume inside, and a coloured light from behind (the chapter's colour)
+    if (P.lr != null) {
+      B.juice.material.color.setRGB(P.lr / 255, P.lg / 255, P.lb / 255, THREE.SRGBColorSpace);
+      it.rim.color.setRGB(P.ar / 255, P.ag / 255, P.ab / 255, THREE.SRGBColorSpace);
+      it.back.color.copy(it.rim.color);
+      it.rim.intensity = 2.2; it.back.intensity = 2.6;
+      m.mat.uniforms.uColor.value.setRGB(0.8 + P.ar / 1275, 0.8 + P.ag / 1275, 0.8 + P.ab / 1275);
+    }
+
     const spray = P.spray;
     const bump = (c) => Math.max(0, 1 - Math.abs(spray - c) / 0.07);   // the button is pushed at each puff
     B.pump.position.y = -0.06 * Math.max(bump(0.03), bump(0.53)) * (spray > 0 ? 1 : 0);
 
     // mist (sized with the bottle)
     it.scene.updateMatrixWorld();
-    const m = it.mist;
     const noz = B.g.localToWorld(V1.copy(B.nozzle));
     B.g.getWorldQuaternion(Q);
     const d0 = V2.set(1, P.sprayUp, 0.14).normalize().applyQuaternion(Q);
