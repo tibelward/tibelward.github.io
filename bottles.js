@@ -487,7 +487,7 @@ function startFlipbooks(els) {
 
   function makeStory(it, maxH) {
     it.story = true;
-    it.pr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2);   // full-screen: a bit lighter on phones
+    it.pr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 1.75);   // full-screen: a bit lighter than the small views
 
     // the mist: many soft dots
     const N = PHONE ? 650 : 1100;
@@ -582,6 +582,9 @@ function startFlipbooks(els) {
     const d0 = V2.set(1, P.sprayUp, 0.14).normalize().applyQuaternion(Q);
     U.crossVectors(d0, UP).normalize();
     W.crossVectors(U, d0).normalize();
+    // no spray: the mist was already cleared, skip the work
+    if (spray <= 0 && m.clear) return;
+    m.clear = spray <= 0;
     for (let i = 0; i < m.N; i++) {
       const sd = m.seed[i];
       const age = (spray - sd.b) / 0.25;

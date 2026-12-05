@@ -26,7 +26,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.035em; line-height: 0.98; text-wrap: balance; }
-em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spacing: -0.01em; color: rgb(var(--acc)); transition: color 0.6s; }
+em { font-family: var(--serif); font-style: italic; font-weight: 500; letter-spacing: -0.01em; color: rgb(var(--acc)); }
 a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -56,7 +56,7 @@ section[id] { scroll-margin-top: 70px; }
   padding: 13px 26px; border-radius: 999px;
   background: rgb(var(--acc)); color: #120609;
   font: 600 0.9rem var(--sans); letter-spacing: 0.01em; text-decoration: none;
-  transition: background 0.6s, transform 0.25s, box-shadow 0.3s;
+  transition: transform 0.25s, box-shadow 0.3s;
   box-shadow: 0 8px 30px rgba(var(--acc), 0.35);
 }
 .pill:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(var(--acc), 0.5); }
@@ -82,24 +82,24 @@ section[id] { scroll-margin-top: 70px; }
 
 /* progress line on the right */
 .progress { position: fixed; right: 14px; top: 50%; translate: 0 -50%; z-index: 9; width: 2px; height: 26vh; background: var(--line); border-radius: 2px; }
-.progress span { display: block; width: 100%; height: calc(var(--prog, 0) * 100%); background: rgb(var(--acc)); border-radius: 2px; transition: background 0.6s; }
+.progress span { display: block; width: 100%; height: 100%; background: rgb(var(--acc)); border-radius: 2px; transform: scaleY(0); transform-origin: top; will-change: transform; }
 
 /* ===== SPOTLIGHT behind the bottle (story.js moves it with the bottle) ===== */
-.spot { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--spot-o, 1); }
+.spot { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+/* fixed-size layers that story.js only moves and scales (no repaint while scrolling) */
 .spot-glow {
   position: absolute; left: 0; top: 0;
-  width: var(--spot-r, 900px); height: var(--spot-r, 900px);
-  translate: calc(var(--spot-x, 50vw) - 50%) calc(var(--spot-y, 50vh) - 50%);
+  width: 1000px; height: 1000px; transform-origin: 50% 50%; will-change: transform;
+  transform: translate3d(calc(50vw - 500px), calc(50vh - 500px), 0) scale(0.9);
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(var(--acc), 0.42), rgba(var(--acc), 0.12) 45%, transparent 100%);
 }
 .spot-floor {
   position: absolute; left: 0; top: 0;
-  width: calc(var(--spot-r, 900px) * 0.55); height: calc(var(--spot-r, 900px) * 0.09);
-  translate: calc(var(--spot-x, 50vw) - 50%) calc(var(--spot-floor, 80vh) - 50%);
+  width: 550px; height: 90px; transform-origin: 50% 50%; will-change: transform;
+  transform: translate3d(calc(50vw - 275px), 80vh, 0) scale(0.9);
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(var(--acc), 0.55), transparent);
-  filter: blur(6px);
+  background: radial-gradient(closest-side, rgba(var(--acc), 0.5), rgba(var(--acc), 0.18) 55%, transparent);
 }
 
 /* ===== CHAPTERS ===== */
@@ -120,8 +120,8 @@ main { position: relative; z-index: 1; }
 
 /* words arrive sharp out of a blur, one line after the other */
 .copy > *, .spec.br, .ghost, .callouts li, .hint {
-  opacity: 0; filter: blur(14px); translate: 0 26px;
-  transition: opacity 0.8s ease, filter 0.9s ease, translate 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  opacity: 0; filter: blur(8px); translate: 0 26px;
+  transition: opacity 0.8s ease, filter 0.8s ease, translate 1s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .chap.on .copy > *, .chap.on .spec.br, .chap.on .hint { opacity: 1; filter: blur(0); translate: 0 0; }
 .chap.on .copy > *:nth-child(2) { transition-delay: 0.08s; }
@@ -139,7 +139,8 @@ main { position: relative; z-index: 1; }
   white-space: nowrap;
   color: #1c1216;
 }
-.chap.on .ghost { opacity: 1; filter: blur(0); translate: -50% -50%; }
+.chap .ghost { filter: none; transition: opacity 1s ease, translate 1.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.chap.on .ghost { opacity: 1; translate: -50% -50%; }
 .ghost b {
   font-weight: 800;
   background: linear-gradient(180deg, rgba(var(--acc), 0.85), rgba(var(--acc), 0.18));
@@ -294,6 +295,8 @@ footer p { margin: 4px 0; }
   .tx { width: 31vw; font-size: 0.68rem; }
   .tx b { font-size: 0.76rem; }
   .tx span { display: none; }
+  /* phones: words slide and fade in without blur (blur is heavy on phones) */
+  .copy > *, .spec.br, .hint { filter: none; }
 
   .section { padding: 90px 5vw; }
   .section-head { margin-bottom: 40px; }

@@ -67,6 +67,41 @@
     window.__bottlePose = pose;
     let first = true, lastT = performance.now();
 
+    /* Measuring the page is slow, so it is done only when the page changes
+       size (not on every frame): where each chapter starts, the card, etc. */
+    const glowEl = document.querySelector('.spot-glow'), floorEl = document.querySelector('.spot-floor');
+    const spotEl = document.querySelector('.spot'), progEl = document.querySelector('.progress span');
+    const pic = bottle.querySelector('.render');
+    let M = null;
+    function measure() {
+      const y = scrollY, r = card ? card.getBoundingClientRect() : null;
+      M = {
+        vw: innerWidth, vh: innerHeight,
+        chaps: chaps.map((c) => ({ top: c.getBoundingClientRect().top + y, h: c.offsetHeight })),
+        card: r && { left: r.left, top: r.top + y, w: r.width, h: r.height },
+        max: Math.max(1, root.scrollHeight - innerHeight),
+        pic: pic ? { w: pic.offsetWidth, h: pic.offsetHeight || 1 } : null,
+      };
+    }
+    measure();
+    // on phones the address bar slides in and out while scrolling, which changes the
+    // screen height a little: ignore that (it made the bottle jump), react to real changes
+    addEventListener('resize', () => {
+      if (innerWidth !== M.vw || Math.abs(innerHeight - M.vh) > 160 || innerWidth > 860) measure();
+    });
+    addEventListener('load', measure);
+    if ('ResizeObserver' in window) new ResizeObserver(() => { const vh = M.vh; measure(); if (innerWidth <= 860 && Math.abs(innerHeight - vh) <= 160) M.vh = vh; }).observe(document.body);
+    if (document.fonts) document.fonts.ready.then(measure);
+
+    // write a style only when it really changed (each write makes the browser redo work)
+    const written = new Map();
+    function put(el, prop, val) {
+      const key = el; let o = written.get(key); if (!o) written.set(key, (o = {}));
+      if (o[prop] === val) return;
+      o[prop] = val;
+      if (prop[0] === '-') el.style.setProperty(prop, val); else el.style[prop] = val;
+    }
+
     function stateAt(i, q, vw, vh, phone, intro) {
       const k = POSES[i], at = phone ? k.p : k.d;
       const T = { cx: at.x * vw, cy: at.y * vh, h: at.h * vh, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, acc: k.acc, liquid: AMBER };
@@ -75,10 +110,10 @@
     }
 
     function target(now) {
-      const vw = innerWidth, vh = innerHeight, y = scrollY;
+      const vw = M.vw, vh = M.vh, y = scrollY;
       const phone = vw <= 860;
       const intro = calm ? 1 : smooth(0, 1, (now - t0 - 250) / 1700);
-      const m = chaps.map((c) => { const top = c.getBoundingClientRect().top + y; return { top, h: c.offsetHeight }; });
+      const m = M.chaps;
       const last = chaps.length - 1;
       let T, glow = 1;
 
@@ -103,11 +138,11 @@
         // after the last chapter: fly down into the Eau de parfum card
         const A = stateAt(last, 1, vw, vh, phone, intro);
         A.cy -= y - (m[last].top + run);   // the last chapter scrolls up
-        const r = card.getBoundingClientRect();
-        const kC = Math.min(root.scrollHeight - vh, r.top + y + r.height / 2 - vh / 2);
+        const r = M.card, rTop = r.top - y;   // the card, where it is on the screen now
+        const kC = Math.min(M.max, r.top + r.h / 2 - vh / 2);
         const from = m[last].top + run;
         const t = smooth(0, 1, clamp((y - from) / Math.max(1, kC - from - vh * 0.2)));
-        const Bx = r.left + r.width / 2, By = r.top + r.height * 0.56, Bh = r.height * 0.66;
+        const Bx = r.left + r.w / 2, By = rTop + r.h * 0.56, Bh = r.h * 0.66;
         const arc = Math.sin(Math.PI * t);
         T = A;
         T.cx = lerp(A.cx, Bx, t) + arc * (phone ? 0.25 : 0.2) * vw * (Bx < vw / 2 ? -1 : 1);
@@ -138,14 +173,14 @@
       for (const key in pose) pose[key] += (flat[key] - pose[key]) * k;
       window.__bottleTarget = T;   // where it is heading (used by the page tests)
 
-      // colour of the light, spotlight place, progress line
-      root.style.setProperty('--acc', `${pose.ar | 0}, ${pose.ag | 0}, ${pose.ab | 0}`);
-      root.style.setProperty('--spot-x', pose.cx.toFixed(1) + 'px');
-      root.style.setProperty('--spot-y', pose.cy.toFixed(1) + 'px');
-      root.style.setProperty('--spot-r', (pose.h * 2.1).toFixed(1) + 'px');
-      root.style.setProperty('--spot-floor', (pose.cy + pose.h * 0.5).toFixed(1) + 'px');
-      root.style.setProperty('--spot-o', pose.glow.toFixed(3));
-      root.style.setProperty('--prog', (scrollY / Math.max(1, root.scrollHeight - innerHeight)).toFixed(4));
+      // colour of the light (only when it really changes: it recolours the whole page)
+      put(root, '--acc', `${Math.round(pose.ar)}, ${Math.round(pose.ag)}, ${Math.round(pose.ab)}`);
+      // spotlight and floor glow: moved and sized with transforms (cheap: no repaint)
+      const r = pose.h * 2.1;
+      if (glowEl) put(glowEl, 'transform', `translate3d(${(pose.cx - 500).toFixed(1)}px, ${(pose.cy - 500).toFixed(1)}px, 0) scale(${(r / 1000).toFixed(4)})`);
+      if (floorEl) put(floorEl, 'transform', `translate3d(${(pose.cx - 275).toFixed(1)}px, ${(pose.cy + pose.h * 0.5 - 45).toFixed(1)}px, 0) scale(${(r / 1000).toFixed(4)})`);
+      if (spotEl) put(spotEl, 'opacity', pose.glow.toFixed(2));
+      if (progEl) put(progEl, 'transform', `scaleY(${(scrollY / M.max).toFixed(4)})`);
 
       // which chapter shows its words
       const y = scrollY;
@@ -164,11 +199,10 @@
       if (i === 2 || i === 1 || i === 3) placeCallouts(phone);
 
       // no 3D on this phone: the bottle picture travels instead
-      const pic = bottle.querySelector('.render');
-      if (!bottle.classList.contains('is-3d') && pic) {
-        const H0 = pic.offsetHeight || 1, W0 = pic.offsetWidth;
+      if (pic && M.pic && !bottle.classList.contains('is-3d')) {
+        const H0 = M.pic.h, W0 = M.pic.w;
         const sc = (pose.h * 1.08) / H0;
-        pic.style.transform = `translate(${(pose.cx - (W0 * sc) / 2).toFixed(1)}px, ${(pose.cy - (H0 * sc) / 2).toFixed(1)}px) scale(${sc.toFixed(4)}) rotate(${(-pose.tilt * 40).toFixed(2)}deg)`;
+        put(pic, 'transform', `translate3d(${(pose.cx - (W0 * sc) / 2).toFixed(1)}px, ${(pose.cy - (H0 * sc) / 2).toFixed(1)}px, 0) scale(${sc.toFixed(4)}) rotate(${(-pose.tilt * 40).toFixed(2)}deg)`);
       }
     }
 
@@ -181,17 +215,18 @@
         label: [-0.13 * c, 0.146],
         glass: [0.28 * c + 0.06, 0.26],
       };
-      const vw = innerWidth;
+      const vw = M.vw, edge = phone ? 12 : 24, need = phone ? 92 : 120;   // keep the words inside the screen
       callouts.forEach((li) => {
         const d = dots[li.dataset.part]; if (!d) return;
         const x = cx + d[0] * h, yy = cy + d[1] * h, left = li.classList.contains('l');
         const col = left ? cx - h * (phone ? 0.3 : 0.4) : cx + h * (phone ? 0.3 : 0.4);
-        const len = Math.max(24, left ? x - col : col - x);
-        li.style.setProperty('--x', x.toFixed(1) + 'px');
-        li.style.setProperty('--y', yy.toFixed(1) + 'px');
-        li.style.setProperty('--len', len.toFixed(1) + 'px');
-        const room = left ? x - len - 26 : vw - (x + len + 26);
-        li.querySelector('.tx').style.width = Math.max(70, Math.min(phone ? 140 : 220, room)) + 'px';
+        let len = Math.max(24, left ? x - col : col - x);
+        const free = left ? x - 26 - edge - need : vw - edge - x - 26 - need;   // line length that still leaves room for the words
+        len = Math.max(12, Math.min(len, free));
+        put(li, 'transform', `translate3d(${x.toFixed(1)}px, ${yy.toFixed(1)}px, 0)`);
+        put(li, '--len', len.toFixed(0) + 'px');
+        const room = left ? x - len - 26 - edge : vw - (x + len + 26) - edge;
+        put(li.querySelector('.tx'), 'width', Math.round(Math.max(70, Math.min(phone ? 140 : 220, room))) + 'px');
       });
     }
 
