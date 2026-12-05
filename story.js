@@ -47,15 +47,27 @@
       const p = Math.min(1, Math.max(0, (y - sTop) / run));
       const home = (shift) => ({ cx: vw / 2, cy: (tall ? 0.42 : 0.46) * vh - shift, h: (tall ? 0.36 : 0.44) * vh });
       const T = { p, tall, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, sprayUp: tall ? 0.65 : 0.16 };
-      const fly = (A, B, t, bulge) => {   // glide from A to B, swinging out to the side, a bit smaller mid-air
-        const arc = Math.sin(Math.PI * t);
-        T.cx = lerp(A.cx, B.cx, t) + arc * bulge * vw;
-        T.cy = lerp(A.cy, B.cy, t);
-        T.h = lerp(A.h, B.h, t) * (1 - 0.12 * arc);
-        T.tilt = arc * 0.12;
+      // glide from A to B: smaller in the air and along the side of the screen,
+      // so it never sits on top of the words and buttons while it flies
+      const fly = (A, B, t, side) => {
+        // 1) slide out to the edge, 2) go down along it, 3) slide into the next spot
+        const arc = Math.sin(Math.PI * t), go = smooth(0, 0.22, t) * (1 - smooth(0.78, 1, t));
+        const h = lerp(A.h, B.h, t) * (1 - 0.5 * arc);
+        const inset = tall ? -h * 0.02 : h * 0.3 + 8;   // computers: just inside the edge; phones: half peeking in
+        const edge = side > 0 ? vw - inset : inset;
+        T.cx = lerp(lerp(A.cx, B.cx, t), edge, go);
+        T.cy = lerp(A.cy, B.cy, smooth(0.18, 0.82, t));
+        T.h = h;
+        T.tilt = arc * 0.12 * side;
       };
       const kA = about ? keyOf(about, y, maxY) : sEnd, kC = card ? keyOf(card, y, maxY) : kA, kE = contact ? keyOf(contact, y, maxY) : kC;
-      const phase = (from, to) => Math.min(1, Math.max(0, (y - from) / Math.max(1, to - from)));
+      // 0 → 1 between two landing spots. It stays in a spot until that spot has
+      // scrolled up near the top (so it never flies across the words under it),
+      // and arrives a little before the next spot reaches the middle.
+      const phase = (from, to) => {
+        const span = to - from, leave = Math.min(vh * 0.4, span * 0.35), arrive = Math.min(vh * 0.35, span * 0.3);
+        return Math.min(1, Math.max(0, (y - from - leave) / Math.max(1, span - leave - arrive)));
+      };
 
       if (y <= sEnd || !about) {
         // 1) the top: arrives turning, shows its side, opens, sprays
@@ -69,20 +81,20 @@
         T.spray = Math.min(1, Math.max(0, (p - 0.62) / 0.26));
       } else if (y < kA) {
         // 2) cap back on, flies down into the arch of "La maison", turning once
-        const l = phase(sEnd, kA), t = smooth(0.1, 0.9, l);
-        fly(home(y - sEnd), spot(about, 0.56, 0.6), t, tall ? 0 : -0.05);
+        const l = phase(sEnd, kA), t = smooth(0, 1, l);
+        fly(home(y - sEnd), spot(about, 0.56, 0.6), t, tall ? 1 : -1);
         T.rot = TAU * t;
         T.open = T.away = 1 - smooth(0, 0.35, l);
         T.spray = 1 + l * 0.5;   // the last mist fades away
       } else if (y < kC || !contact) {
         // 3) from the arch to its place in the collection (the Eau de parfum card)
-        const t = smooth(0.12, 0.88, phase(kA, kC));
-        fly(spot(about, 0.56, 0.6), spot(card, 0.56, 0.66), t, tall ? 0.12 : 0.18);
+        const t = smooth(0, 1, phase(kA, kC));
+        fly(spot(about, 0.56, 0.6), spot(card, 0.56, 0.66), t, 1);
         T.rot = TAU * t;
       } else {
         // 4) out of the card, past the steps, down to "Commander": opens and sprays one last time
-        const l = phase(kC, kE), t = smooth(0.08, 0.85, l);
-        fly(spot(card, 0.56, 0.66), spot(contact, 0.5, 0.95), t, tall ? 0.18 : 0.3);
+        const l = phase(kC, kE), t = smooth(0, 0.85, l);
+        fly(spot(card, 0.56, 0.66), spot(contact, 0.5, 0.95), t, 1);
         T.rot = -TAU * t;
         T.open = smooth(0.6, 0.78, l);
         T.away = smooth(0.72, 0.88, l);
@@ -102,6 +114,7 @@
       const k = first || calm ? 1 : 1 - Math.exp(-dt * 10);   // follows the finger softly, same speed on every phone
       first = false;
       for (const key in pose) pose[key] += (T[key] - pose[key]) * k;
+      window.__bottleTarget = T;   // where it is heading (used by the page tests)
 
       // the top section: words, gold line, pink glow
       const r = sec.getBoundingClientRect();
