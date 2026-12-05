@@ -313,11 +313,21 @@ function startFlipbooks(els) {
       add(g, cyl(0.025, 1.55), glossy(0xf5f0ea, 0.4), 1.05);           // thin tube inside
       add(g, cyl(0.17, 0.1), gold(0.12), 1.86);                        // gold collar
       add(g, cyl(0.13, 0.14), gold(0.2), 1.95);                        // neck
-      add(g, box(0.64, 0.64, 0.64, 0.09), gold(0.14), 2.33);           // square gold cap
-      add(g, box(0.66, 0.05, 0.66, 0.02), gold(0.3), 2.03);            // thin ring under the cap
+      // the spray pump, hidden under the cap until the cap comes off
+      const pump = new THREE.Group();
+      add(pump, cyl(0.06, 0.12), gold(0.16), 2.07);                    // stem
+      add(pump, cyl(0.11, 0.13), gold(0.1), 2.18);                     // push button
+      const hole = add(pump, cyl(0.03, 0.03), glossy(0x1a1012, 0.3), 2.19, 0, 0.11);   // nozzle hole (faces right)
+      hole.rotation.z = Math.PI / 2;
+      g.add(pump);
+      // the cap is its own piece so it can lift off
+      const cap = new THREE.Group();
+      add(cap, box(0.64, 0.64, 0.64, 0.09), gold(0.14), 2.33);         // square gold cap
+      add(cap, box(0.66, 0.05, 0.66, 0.02), gold(0.3), 2.03);          // thin ring under the cap
+      g.add(cap);
       add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
       g.add(shadow(2.2));
-      return { g, w: 1.42, h: 2.68 };
+      return { g, w: 1.42, h: 2.68, cap, pump, nozzle: new THREE.Vector3(0.13, 2.19, 0) };
     },
 
     // Pack of 4 small musks with gold caps
@@ -366,7 +376,7 @@ function startFlipbooks(els) {
      views, so there are at most POOL of them; a bottle that scrolls away
      lends its view to the next one. Until a bottle has a view, its picture shows. */
   // phones get 3 views, computers 4
-  const POOL = matchMedia('(hover: none), (max-width: 820px)').matches ? 3 : 4;
+  const POOL = 4;   // 4 at most (phones show 4 product bottles at once, 2 per row)
   const PR = Math.min(window.devicePixelRatio || 1, 2);
   const pool = [];
   let lost = false, drops = 0;
@@ -439,7 +449,7 @@ function startFlipbooks(els) {
       camera.lookAt(0, 0, 0);
       camera.updateProjectionMatrix();
     };
-    new ResizeObserver(it.fit).observe(el);
+    new ResizeObserver(() => it.fit()).observe(el);
 
     // a full turn when its hero slide appears (hero.js sends 'spin')
     el.addEventListener('spin', () => (it.spinAt = performance.now()));
@@ -459,8 +469,134 @@ function startFlipbooks(els) {
     new IntersectionObserver(([en]) => { it.visible = en.isIntersecting; it.ratio = en.intersectionRatio; },
       { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] }).observe(el);
 
+    if (el.dataset.story) makeStory(it, maxH);
+
     items.push(it);
     it.fit();
+  }
+
+  /* ---------- THE SCROLL STORY (top of the page) ----------
+     The bottle follows the scroll: it arrives turning, shows its side,
+     the cap lifts off, and the pump sprays a mist. Everything is worked out
+     from how far you scrolled, so scrolling back plays it backwards. */
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const PHONE = matchMedia('(hover: none), (max-width: 820px)').matches;
+
+  function makeStory(it, maxH) {
+    it.story = true;
+    it.section = it.el.closest('.story') || it.el;
+    it.pr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2);   // full-screen: a bit lighter on phones
+    it.ps = 0;
+
+    // the mist: many soft dots
+    const N = PHONE ? 650 : 1100;
+    const pos = new Float32Array(N * 3), alpha = new Float32Array(N), size = new Float32Array(N);
+    const seed = [];
+    for (let i = 0; i < N; i++) {
+      const second = i >= N / 2;   // two puffs
+      seed.push({ b: (second ? 0.5 : 0) + Math.random() * 0.38, th: Math.random() * Math.PI * 2,
+        sp: Math.pow(Math.random(), 0.7) * 0.34, v: 0.6 + Math.random() * 0.8, s: 0.05 + Math.random() * 0.12, ph: Math.random() * 6.3 });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 500 }, uColor: { value: new THREE.Color(1.0, 0.92, 0.95) } },
+      vertexShader: `attribute float aAlpha; attribute float aSize; uniform float uScale; varying float vA;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSize * uScale / -mv.z; vA = aAlpha; }`,
+      fragmentShader: `uniform vec3 uColor; varying float vA;
+        void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA;
+          gl_FragColor = vec4(uColor * a, a); }`,
+      transparent: true, depthWrite: false, premultipliedAlpha: true,
+    });
+    const mist = new THREE.Points(geo, mat);
+    mist.frustumCulled = false;
+    mist.renderOrder = 5;
+    it.scene.add(mist);
+    it.mist = { N, pos, alpha, size, seed, geo, mat };
+
+    // camera: bottle in the upper 70% of the screen, room above it for the cap
+    it.fit = () => {
+      const w = it.el.clientWidth, h = it.el.clientHeight;
+      if (!w || !h) return;
+      it.w = w; it.h = h;
+      const cam = it.camera;
+      cam.aspect = w / h;
+      const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const tall = cam.aspect < 0.8;   // phone held upright
+      const Hs = tall ? Math.max(2.0 / 0.6, 1.35 / cam.aspect) : Math.max(2.0 / 0.72, 1.2 / cam.aspect);   // half of what the screen shows, in 3D units
+      const dist = Hs / tan;
+      const ty = 0.45 - (tall ? 0.2 : 0.17) * Hs;   // bottle sits high: the words go below it
+      cam.position.set(0, ty + 0.25, dist);
+      cam.lookAt(0, ty, 0);
+      cam.updateProjectionMatrix();
+      const halfW = Hs * cam.aspect;
+      it.capX = tall ? Math.max(0.55, halfW - 0.4) : Math.min(1.7, Math.max(0.55, halfW - 1.0));
+      it.capY = tall ? -0.3 : 0.3;
+      it.sprayUp = tall ? 0.65 : 0.16;   // on phones the mist rises into the space above
+      mat.uniforms.uScale.value = (h * it.pr) / (2 * tan);
+    };
+    void maxH;
+  }
+
+  const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), U = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const Q = new THREE.Quaternion();
+
+  function drawStory(it, now) {
+    const r = it.section.getBoundingClientRect();
+    const run = r.height - innerHeight;
+    const p = run > 0 ? Math.min(1, Math.max(0, -r.top / run)) : 0;
+    it.ps += (p - it.ps) * (calm ? 1 : 0.14);   // follows the finger, softly
+    if (Math.abs(p - it.ps) < 1e-4) it.ps = p;
+    const P = it.ps, t = (now - it.start) / 1000, idle = calm ? 0 : 1;
+    const B = it.parts[0];
+
+    const enter = smooth(0, 0.2, P);                              // arrives turning
+    const turn = smooth(0.2, 0.33, P) - smooth(0.36, 0.47, P);    // shows its side, comes back
+    const open = smooth(0.46, 0.56, P);                           // cap lifts
+    const away = smooth(0.54, 0.64, P);                           // cap floats aside
+    const spray = Math.min(1, Math.max(0, (P - 0.62) / 0.26));
+
+    B.g.rotation.y = -Math.PI * 2 * (1 - enter) + turn * 0.8 + idle * Math.sin(t * 0.5) * 0.06 + it.drag;
+    B.g.rotation.z = turn * 0.05;
+    B.g.scale.setScalar(0.7 + 0.3 * enter);
+    B.g.position.y = idle * Math.sin(t * 1.1) * 0.03;
+
+    B.cap.position.set(-away * it.capX, open * 0.85 + away * it.capY + idle * away * Math.sin(t * 1.3) * 0.05, away * 0.35);
+    B.cap.rotation.set(away * 0.3, open * Math.PI * 1.25 + idle * away * Math.sin(t * 0.7) * 0.15, away * 0.45);
+
+    const bump = (c) => Math.max(0, 1 - Math.abs(spray - c) / 0.07);   // the button is pushed at each puff
+    B.pump.position.y = -0.06 * Math.max(bump(0.03), bump(0.53)) * (spray > 0 ? 1 : 0);
+
+    // mist
+    it.scene.updateMatrixWorld();
+    const m = it.mist;
+    const noz = B.g.localToWorld(V1.copy(B.nozzle));
+    B.g.getWorldQuaternion(Q);
+    const d0 = V2.set(1, it.sprayUp, 0.14).normalize().applyQuaternion(Q);
+    U.crossVectors(d0, UP).normalize();
+    W.crossVectors(U, d0).normalize();
+    for (let i = 0; i < m.N; i++) {
+      const s = m.seed[i];
+      const age = (spray - s.b) / 0.25;
+      const j = i * 3;
+      if (spray <= 0 || age <= 0 || age >= 1) { m.alpha[i] = 0; m.pos[j] = m.pos[j + 1] = m.pos[j + 2] = 0; continue; }
+      const e = 1 - Math.pow(1 - age, 3);
+      const dist = s.v * e * 2.8;
+      const off = s.sp * dist;
+      const sw = idle * Math.sin(t * 1.3 + s.ph) * 0.05 * age;
+      const cx = Math.cos(s.th) * off + sw, cy = Math.sin(s.th) * off;
+      m.pos[j] = noz.x + d0.x * dist + U.x * cx + W.x * cy;
+      m.pos[j + 1] = noz.y + d0.y * dist + U.y * cx + W.y * cy + age * age * 0.25;
+      m.pos[j + 2] = noz.z + d0.z * dist + U.z * cx + W.z * cy;
+      m.alpha[i] = Math.min(1, age * 8) * Math.pow(1 - age, 1.4) * 0.42;
+      m.size[i] = s.s * (0.8 + age * 5);
+    }
+    m.geo.attributes.position.needsUpdate = true;
+    m.geo.attributes.aAlpha.needsUpdate = true;
+    m.geo.attributes.aSize.needsUpdate = true;
   }
 
   const active = (it) => it.visible && it.w && (!it.slide || it.slide.classList.contains('on'));
@@ -484,7 +620,13 @@ function startFlipbooks(els) {
 
   function draw(it, now) {
     const v = it.view;
-    if (v.w !== it.w || v.h !== it.h) { v.w = it.w; v.h = it.h; v.renderer.setSize(it.w, it.h, false); }
+    const pr = it.pr || PR;
+    if (v.w !== it.w || v.h !== it.h || v.pr !== pr) {
+      v.w = it.w; v.h = it.h; v.pr = pr;
+      v.renderer.setPixelRatio(pr);
+      v.renderer.setSize(it.w, it.h, false);
+    }
+    if (it.story) { drawStory(it, now); v.renderer.render(it.scene, it.camera); return; }
     const t = (now - it.start) / 1000;
     // people who asked for less motion: the bottle only turns when dragged
     const k = Math.min(1, (now - it.spinAt) / 1600);

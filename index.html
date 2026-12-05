@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tib El Ward – Parfums personnalisés</title>
   <meta name="description" content="Tib El Ward : parfums personnalisés faits main en Tunisie. Eau de parfum, musks, huile pour ongles et beurre corporel. Commandez sur Instagram, Facebook ou TikTok.">
-  <meta name="theme-color" content="#4a1730">
+  <meta name="theme-color" content="#3a1226">
   <!-- How the link looks when shared (WhatsApp, Instagram, Facebook, Messenger…) -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tib El Ward">
@@ -26,13 +26,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 
   <!-- 3D library (Three.js), loaded from the internet, used by bottles.js -->
   <script src="images/logo-data.js" defer></script>
-  <script src="debug.js?v=11"></script>
-  <script src="hero.js?v=10" defer></script>
-  <script src="bottles.js?v=10" defer></script>
+  <script src="debug.js?v=12"></script>
+  <script src="story.js?v=12" defer></script>
+  <script src="bottles.js?v=12" defer></script>
 </head>
 <body>
 
@@ -113,30 +113,46 @@
   </header>
 
 
-  <!-- ===== HERO (big welcome section) ===== -->
+  <!-- ===== SCROLL STORY: the bottle turns, opens and sprays as you scroll (story.js + bottles.js) ===== -->
   <main id="main">
-  <section class="pslider" id="pslider" aria-roledescription="carrousel" aria-label="Nos produits">
-    <h1 class="sr-only">Tib El Ward — parfums personnalisés, livrés partout en Tunisie</h1>
-
-    <!-- the slides are built by hero.js (edit the SLIDES list there) -->
-    <div class="ps-stage"></div>
-
-    <div class="ps-ui">
-      <div class="ps-tabs" role="group" aria-label="Choisir un produit">
-        <span class="ps-line" aria-hidden="true"></span>
+  <section class="story" aria-label="Tib El Ward">
+    <div class="story-pin">
+      <div class="story-glow" aria-hidden="true"></div>
+      <span class="story-word" aria-hidden="true">Parfum</span>
+      <div class="story-mist" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="three story-bottle" role="img" aria-label="Flacon Eau de parfum Tib El Ward : il tourne, s'ouvre et vaporise" data-bottle="parfum" data-liquid="#e9b44c" data-story="1">
+        <span class="render" aria-hidden="true" style="--m:url(images/renders/parfum.png?v=10)"><img src="images/renders/parfum.png?v=10" alt="" decoding="async"></span>
       </div>
 
-      <div class="ps-bottom">
-        <p class="ps-note" aria-live="polite"></p>
-        <a class="ps-cta" href="#contact">Commander</a>
+      <!-- the words change as you scroll (data-from / data-to = how far down, 0 to 1) -->
+      <div class="story-caps">
+        <div class="cap on" data-from="0" data-to="0.2">
+          <p class="eyebrow" translate="no">Tib El Ward</p>
+          <h1>Le parfum <em>de la rose</em></h1>
+          <p>Parfums personnalisés, faits main en Tunisie</p>
+          <span class="cue" aria-hidden="true">Faites défiler</span>
+        </div>
+        <div class="cap" data-from="0.2" data-to="0.45">
+          <h2>Préparé <em>à la main</em></h2>
+          <p>Chaque flacon est rempli avec soin, un par un.</p>
+        </div>
+        <div class="cap" data-from="0.45" data-to="0.62">
+          <h2>Ouvrez-le<em>…</em></h2>
+          <p>Un parfum créé selon vos goûts et vos envies.</p>
+        </div>
+        <div class="cap" data-from="0.62" data-to="0.86">
+          <h2>…et laissez-vous <em>envelopper</em></h2>
+          <p>Une senteur qui reste avec vous du matin jusqu'au soir.</p>
+        </div>
+        <div class="cap" data-from="0.86" data-to="2">
+          <h2>Votre parfum <em>vous attend</em></h2>
+          <p class="cap-btns">
+            <a class="button" href="#products">Voir la collection</a>
+            <a class="button ghost" href="https://ig.me/m/tibelward" target="_blank" rel="noopener">Commander</a>
+          </p>
+        </div>
       </div>
-
-      <button class="ps-arrow ps-prev" type="button" aria-label="Produit précédent">
-        <svg aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 14H4M12 6l-8 8 8 8"/></svg>
-      </button>
-      <button class="ps-arrow ps-next" type="button" aria-label="Produit suivant">
-        <svg aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h20M16 6l8 8-8 8"/></svg>
-      </button>
+      <div class="story-bar" aria-hidden="true"><span></span></div>
     </div>
   </section>
 
