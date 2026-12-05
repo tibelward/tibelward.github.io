@@ -63,7 +63,7 @@
 
   if (chaps.length && bottle) {
     const pose = { cx: 0, cy: 0, h: 0, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, capX: 0, capY: 0, sprayUp: 0.16,
-      lr: 233, lg: 180, lb: 76, ar: 224, ag: 90, ab: 134, glow: 1 };
+      lr: 233, lg: 180, lb: 76, ar: 224, ag: 90, ab: 134, glow: 1, still: 0 };
     window.__bottlePose = pose;
     let first = true, lastT = performance.now();
 
@@ -74,7 +74,14 @@
     const pic = bottle.querySelector('.render');
     let M = null;
     function measure() {
-      const y = scrollY, r = card ? card.getBoundingClientRect() : null;
+      const y = scrollY;
+      // the card's resting place, ignoring its rise-in animation (that moved it while measuring)
+      let r = null;
+      if (card) {
+        let top = 0, left = 0;
+        for (let e = card; e; e = e.offsetParent) { top += e.offsetTop; left += e.offsetLeft; }
+        r = { left, top: top - y, width: card.offsetWidth, height: card.offsetHeight };
+      }
       M = {
         vw: innerWidth, vh: innerHeight,
         chaps: chaps.map((c) => ({ top: c.getBoundingClientRect().top + y, h: c.offsetHeight })),
@@ -115,7 +122,7 @@
       const intro = calm ? 1 : smooth(0, 1, (now - t0 - 250) / 1700);
       const m = M.chaps;
       const last = chaps.length - 1;
-      let T, glow = 1;
+      let T, glow = 1, still = 0, landed = false;
 
       let i = 0;
       while (i < last && y >= m[i + 1].top) i++;
@@ -151,13 +158,15 @@
         T.rot = TAU * t;
         T.tilt = arc * 0.15;
         glow = 1 - smooth(0, 0.6, t);
+        still = smooth(0.8, 1, t);   // in the card it stops floating and turning
+        landed = t >= 1;
       }
 
       T.acc = T.acc || [224, 90, 134];
       T.capX = Math.min(T.h * (phone ? 0.42 : 0.63), vw / 2 - 30);
       T.capY = T.h * (phone ? -0.11 : 0.11);
       T.sprayUp = phone ? 0.65 : 0.2;
-      T.glow = glow;
+      T.glow = glow; T.still = still; T.landed = landed;
       return { T, i, q, m, vh, phone };
     }
 
@@ -167,7 +176,7 @@
       requestAnimationFrame(tick);
       const { T, i, q, m, vh, phone } = target(now);
       const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
-      const k = first || calm ? 1 : 1 - Math.exp(-dt * 9);   // follows the finger softly, same speed on every phone
+      const k = first || calm || (T.landed && pose.still > 0.98) ? 1 : 1 - Math.exp(-dt * 9);   // once in the card it is glued to it   // follows the finger softly, same speed on every phone
       first = false;
       const flat = Object.assign({}, T, { lr: T.liquid[0], lg: T.liquid[1], lb: T.liquid[2], ar: T.acc[0], ag: T.acc[1], ab: T.acc[2] });
       for (const key in pose) pose[key] += (flat[key] - pose[key]) * k;

@@ -542,7 +542,7 @@ function startFlipbooks(els) {
   function drawStory(it, now) {
     const P = window.__bottlePose;
     if (!P || !it.k) return;
-    const t = (now - it.start) / 1000, idle = calm ? 0 : 1;
+    const t = (now - it.start) / 1000, idle = calm ? 0 : 1 - (P.still || 0);   // still = sitting in its card
     const B = it.parts[0], root = B.g.parent, m = it.mist;
     const BODY = 2.68;   // bottle height in 3D units (with its cap)
 
