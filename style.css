@@ -232,7 +232,7 @@ h1, h2, h3 {
   line-height: 1.1;
   margin: 0;
 }
-h2 { font-size: clamp(2.2rem, 5vw, 3.4rem); color: var(--plum); }
+h2 { font-size: clamp(2.2rem, 5vw, 3.4rem); color: var(--plum); text-wrap: balance; }
 em { font-style: italic; color: var(--rose); }
 
 .eyebrow {
@@ -278,7 +278,7 @@ section[id] { scroll-margin-top: 90px; }
   font-size: 0.82rem;
   font-weight: 500;
   border: 1px solid var(--gold);
-  transition: all 0.3s;
+  transition: background 0.3s, color 0.3s, border-color 0.3s;
 }
 .button:hover { background: transparent; color: var(--gold); }
 .button.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,0.4); }
@@ -565,7 +565,7 @@ nav a:hover { color: var(--gold); }
 }
 
 .product { text-align: center; transition: transform 0.4s; }
-.product:hover { transform: translateY(-8px); }
+@media (hover: hover) { .product:hover { transform: translateY(-8px); } }
 
 .photo {
   height: 320px;
@@ -615,8 +615,11 @@ nav a:hover { color: var(--gold); }
   background: #fff;
   transition: background 0.3s, color 0.3s;
 }
-.step:hover { background: var(--plum); color: #fff; }
-.step:hover h3 { color: #fff; }
+@media (hover: hover) {
+  .step:hover { background: var(--plum); color: #fff; }
+  .step:hover h3 { color: #fff; }
+  .step:hover .num { color: var(--gold); }
+}
 .num { font-family: var(--serif); font-size: 3.2rem; color: var(--gold-text); font-style: italic; }
 .step h3 { font-size: 1.7rem; margin: 10px 0; color: var(--plum); transition: color 0.3s; }
 
@@ -647,7 +650,7 @@ nav a:hover { color: var(--gold); }
   color: #fff;
   text-decoration: none;
   letter-spacing: 1px;
-  transition: all 0.3s;
+  transition: background 0.3s, color 0.3s;
 }
 .social svg { width: 20px; height: 20px; color: var(--gold); }
 .social:hover { background: var(--gold); color: var(--plum); }
@@ -663,7 +666,6 @@ footer {
 }
 footer p { margin: 4px 0; }
 footer .copy { font-size: 0.8rem; color: rgba(255,255,255,0.55); }
-.step:hover .num { color: var(--gold); }
 
 /* ===== LESS MOTION =====
    People who turned on "reduce motion" on their phone/computer
@@ -708,3 +710,60 @@ footer .copy { font-size: 0.8rem; color: rgba(255,255,255,0.55); }
 
 /* hidden hero slides stop animating (nobody can see them) */
 .ps-slide:not(.on) .ps-piece img { animation-play-state: paused; }
+
+/* ===== v11: ORDER BUTTONS, FOOTER LINKS, PHONE LAYOUT ===== */
+/* taps react at once (no double-tap zoom wait), no grey flash on iPhone */
+a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* "Commander" under each product: opens an Instagram message */
+.product { display: flex; flex-direction: column; }
+.product-cta {
+  align-self: center;
+  margin-top: 16px;
+  padding: 10px 26px;
+  border: 1px solid var(--rose);
+  color: var(--rose);
+  text-decoration: none;
+  font-size: 0.78rem; font-weight: 500;
+  letter-spacing: 2px; text-transform: uppercase;
+  transition: background 0.3s, color 0.3s;
+}
+.product-cta:hover, .product-cta:active { background: var(--rose); color: #fff; }
+
+.steps-cta { text-align: center; margin: 56px 0 0; }
+
+.footer-socials { display: flex; justify-content: center; gap: 22px; margin: 14px 0 10px !important; }
+.footer-socials a { color: var(--gold); display: grid; place-items: center; width: 40px; height: 40px;
+  border: 1px solid rgba(201, 164, 92, 0.35); border-radius: 50%; transition: background 0.3s, color 0.3s; }
+.footer-socials a:hover { background: var(--gold); color: #1e0a14; }
+.footer-socials svg { width: 18px; height: 18px; }
+
+@media (max-width: 860px) {
+  .section { padding: 80px 5vw; }
+  .section-head { margin-bottom: 40px; }
+
+  /* products: 2 per row, like a shop */
+  .products { grid-template-columns: 1fr 1fr; gap: 26px 14px; }
+  .photo { height: 210px; border-radius: 90px 90px 0 0; margin-bottom: 14px; }
+  .product h3 { font-size: 1.3rem; }
+  .notes { font-size: 0.78rem; margin: 4px 0 10px; line-height: 1.45; }
+  .product-foot { flex-direction: column; gap: 6px; font-size: 0.85rem; }
+  .tag { font-size: 0.66rem; }
+  .product-cta { margin-top: 12px; padding: 9px 18px; font-size: 0.72rem; letter-spacing: 1.5px; }
+
+  /* steps: compact cards with the number on the side */
+  .steps { gap: 14px; }
+  .step { display: grid; grid-template-columns: 58px 1fr; column-gap: 12px; padding: 22px 20px; }
+  .step .num { grid-row: span 2; font-size: 2.6rem; line-height: 1; }
+  .step h3 { margin: 0 0 4px; font-size: 1.45rem; }
+  .step p { margin: 0; }
+  .steps-cta { margin-top: 36px; }
+
+  /* contact: three equal buttons stacked */
+  .contact { padding: 90px 6vw; }
+  .socials { flex-direction: column; align-items: stretch; max-width: 320px; margin: 0 auto; gap: 12px; }
+  .social { justify-content: center; }
+}
+@media (max-width: 360px) {
+  .photo { height: 180px; }
+}
