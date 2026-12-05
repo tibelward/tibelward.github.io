@@ -149,7 +149,7 @@
         const kC = Math.min(M.max, r.top + r.h / 2 - vh / 2);
         const from = m[last].top + run;
         const t = smooth(0, 1, clamp((y - from) / Math.max(1, kC - from - vh * 0.2)));
-        const Bx = r.left + r.w / 2, By = rTop + r.h * 0.56, Bh = r.h * 0.66;
+        const Bx = r.left + r.w / 2, By = rTop + r.h * 0.49, Bh = r.h * 0.6;   // centred in the card, like the other bottles
         const arc = Math.sin(Math.PI * t);
         T = A;
         T.cx = lerp(A.cx, Bx, t) + arc * (phone ? 0.25 : 0.2) * vw * (Bx < vw / 2 ? -1 : 1);
@@ -158,7 +158,7 @@
         T.rot = TAU * t;
         T.tilt = arc * 0.15;
         glow = 1 - smooth(0, 0.6, t);
-        still = smooth(0.8, 1, t);   // in the card it stops floating and turning
+        still = smooth(0.8, 1, t);   // in the card it sways gently, like the other bottles
         landed = t >= 1;
       }
 

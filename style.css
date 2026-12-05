@@ -69,8 +69,12 @@ section[id] { scroll-margin-top: 70px; }
 .topbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  padding: 14px 4vw;
-  background: linear-gradient(rgba(10, 5, 7, 0.75), rgba(10, 5, 7, 0));
+  padding: 14px 4vw 30px;
+  /* solid behind the logo and buttons, fading out below them, so text scrolling under never shows through */
+  background: linear-gradient(rgba(10, 5, 7, 0.96) 55%, rgba(10, 5, 7, 0));
+  pointer-events: none;
+}
+.topbar > * { pointer-events: auto;
 }
 .nav-l { display: flex; gap: 26px; }
 .nav-l a { color: var(--dim); text-decoration: none; font-size: 0.82rem; font-weight: 500; transition: color 0.3s; }
@@ -262,7 +266,7 @@ footer p { margin: 4px 0; }
 
 /* ===== PHONES ===== */
 @media (max-width: 860px) {
-  .topbar { grid-template-columns: 1fr auto; padding: 12px 5vw; }
+  .topbar { grid-template-columns: 1fr auto; padding: 12px 5vw 26px; }
   .nav-l { display: none; }
   .progress { right: 6px; height: 20vh; }
 

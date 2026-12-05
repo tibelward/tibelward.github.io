@@ -542,7 +542,8 @@ function startFlipbooks(els) {
   function drawStory(it, now) {
     const P = window.__bottlePose;
     if (!P || !it.k) return;
-    const t = (now - it.start) / 1000, idle = calm ? 0 : 1 - (P.still || 0);   // still = sitting in its card
+    const t = (now - it.start) / 1000, idle = calm ? 0 : 1;
+    const dock = calm ? 0 : (P.still || 0);   // sitting in its card: sway like the other product bottles
     const B = it.parts[0], root = B.g.parent, m = it.mist;
     const BODY = 2.68;   // bottle height in 3D units (with its cap)
 
@@ -551,10 +552,10 @@ function startFlipbooks(els) {
     root.scale.setScalar(s);
     root.position.set((P.cx - it.w / 2) * it.k, (it.h / 2 - P.cy) * it.k - (BODY / 2) * s, 0);
 
-    B.g.rotation.y = P.rot + idle * Math.sin(t * 0.5) * 0.06;
+    B.g.rotation.y = P.rot + idle * Math.sin(t * 0.5) * 0.06 * (1 - dock) + dock * Math.sin(t * 0.45) * 0.5;
     B.g.rotation.z = P.tilt;
     B.g.scale.setScalar(1);
-    B.g.position.y = idle * Math.sin(t * 1.1) * 0.03;
+    B.g.position.y = idle * Math.sin(t * 1.1) * (0.03 + dock * 0.005);
 
     // the cap: lifts (open), then floats aside (away); distances come in pixels
     const px = BODY / Math.max(1, P.h);
