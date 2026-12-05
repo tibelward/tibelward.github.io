@@ -116,7 +116,8 @@ function startFlipbooks(els) {
       const t = (now - b.start) / 1000;
       const k = Math.min(1, (now - b.spinAt) / 1600);
       const spin = calm ? 0 : -Math.PI * 2 * Math.pow(1 - k, 3);
-      const angle = (calm ? 0 : Math.sin(t * 0.45) * 0.5) + b.drag + spin;
+      const extra = b.el.dataset.story && window.__bottlePose ? window.__bottlePose.rot : 0;   // the travelling bottle
+      const angle = (calm ? 0 : Math.sin(t * 0.45) * 0.5) + b.drag + spin + extra;
       const turn = ((angle / (Math.PI * 2)) % 1 + 1) % 1;
       const pos = turn * N, f = Math.floor(pos) % N, g = (f + 1) % N;
       const at = (n) => `${(n % COLS) * 100 / (COLS - 1)}% ${Math.floor(n / COLS) * 100 / (ROWS - 1)}%`;
@@ -475,18 +476,17 @@ function startFlipbooks(els) {
     it.fit();
   }
 
-  /* ---------- THE SCROLL STORY (top of the page) ----------
-     The bottle follows the scroll: it arrives turning, shows its side,
-     the cap lifts off, and the pump sprays a mist. Everything is worked out
-     from how far you scrolled, so scrolling back plays it backwards. */
+  /* ---------- THE TRAVELLING BOTTLE ----------
+     One perfume bottle floats above the whole page and follows the scroll:
+     it turns, opens and sprays at the top, then flies into each section.
+     story.js decides where it goes and what it does (window.__bottlePose);
+     here it is drawn. Scrolling back plays everything backwards. */
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const PHONE = matchMedia('(hover: none), (max-width: 820px)').matches;
 
   function makeStory(it, maxH) {
     it.story = true;
-    it.section = it.el.closest('.story') || it.el;
     it.pr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2);   // full-screen: a bit lighter on phones
-    it.ps = 0;
 
     // the mist: many soft dots
     const N = PHONE ? 650 : 1100;
@@ -517,7 +517,8 @@ function startFlipbooks(els) {
     it.scene.add(mist);
     it.mist = { N, pos, alpha, size, seed, geo, mat };
 
-    // camera: bottle in the upper 70% of the screen, room above it for the cap
+    // the camera never moves: story.js says where on the screen the bottle
+    // goes (in pixels) and bottles.js puts it exactly there
     it.fit = () => {
       const w = it.el.clientWidth, h = it.el.clientHeight;
       if (!w || !h) return;
@@ -525,17 +526,10 @@ function startFlipbooks(els) {
       const cam = it.camera;
       cam.aspect = w / h;
       const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-      const tall = cam.aspect < 0.8;   // phone held upright
-      const Hs = tall ? Math.max(2.0 / 0.6, 1.35 / cam.aspect) : Math.max(2.0 / 0.72, 1.2 / cam.aspect);   // half of what the screen shows, in 3D units
-      const dist = Hs / tan;
-      const ty = 0.45 - (tall ? 0.2 : 0.17) * Hs;   // bottle sits high: the words go below it
-      cam.position.set(0, ty + 0.25, dist);
-      cam.lookAt(0, ty, 0);
+      cam.position.set(0, 0, 10);
+      cam.lookAt(0, 0, 0);
       cam.updateProjectionMatrix();
-      const halfW = Hs * cam.aspect;
-      it.capX = tall ? Math.max(0.55, halfW - 0.4) : Math.min(1.7, Math.max(0.55, halfW - 1.0));
-      it.capY = tall ? -0.3 : 0.3;
-      it.sprayUp = tall ? 0.65 : 0.16;   // on phones the mist rises into the space above
+      it.k = (2 * 10 * tan) / h;   // 3D units per screen pixel
       mat.uniforms.uScale.value = (h * it.pr) / (2 * tan);
     };
     void maxH;
@@ -545,54 +539,55 @@ function startFlipbooks(els) {
   const Q = new THREE.Quaternion();
 
   function drawStory(it, now) {
-    const r = it.section.getBoundingClientRect();
-    const run = r.height - innerHeight;
-    const p = run > 0 ? Math.min(1, Math.max(0, -r.top / run)) : 0;
-    it.ps += (p - it.ps) * (calm ? 1 : 0.14);   // follows the finger, softly
-    if (Math.abs(p - it.ps) < 1e-4) it.ps = p;
-    const P = it.ps, t = (now - it.start) / 1000, idle = calm ? 0 : 1;
-    const B = it.parts[0];
+    const P = window.__bottlePose;
+    if (!P || !it.k) return;
+    const t = (now - it.start) / 1000, idle = calm ? 0 : 1;
+    const B = it.parts[0], root = B.g.parent;
+    const BODY = 2.68;   // bottle height in 3D units (with its cap)
 
-    const enter = smooth(0, 0.2, P);                              // arrives turning
-    const turn = smooth(0.2, 0.33, P) - smooth(0.36, 0.47, P);    // shows its side, comes back
-    const open = smooth(0.46, 0.56, P);                           // cap lifts
-    const away = smooth(0.54, 0.64, P);                           // cap floats aside
-    const spray = Math.min(1, Math.max(0, (P - 0.62) / 0.26));
+    // where on the screen, and how big
+    const s = Math.max(0.0001, (P.h * it.k) / BODY);
+    root.scale.setScalar(s);
+    root.position.set((P.cx - it.w / 2) * it.k, (it.h / 2 - P.cy) * it.k - (BODY / 2) * s, 0);
 
-    B.g.rotation.y = -Math.PI * 2 * (1 - enter) + turn * 0.8 + idle * Math.sin(t * 0.5) * 0.06 + it.drag;
-    B.g.rotation.z = turn * 0.05;
-    B.g.scale.setScalar(0.7 + 0.3 * enter);
+    B.g.rotation.y = P.rot + idle * Math.sin(t * 0.5) * 0.06;
+    B.g.rotation.z = P.tilt;
+    B.g.scale.setScalar(1);
     B.g.position.y = idle * Math.sin(t * 1.1) * 0.03;
 
-    B.cap.position.set(-away * it.capX, open * 0.85 + away * it.capY + idle * away * Math.sin(t * 1.3) * 0.05, away * 0.35);
+    // the cap: lifts (open), then floats aside (away); distances come in pixels
+    const px = BODY / Math.max(1, P.h);
+    const open = P.open, away = P.away;
+    B.cap.position.set(-away * P.capX * px, open * 0.85 + away * P.capY * px + idle * away * Math.sin(t * 1.3) * 0.05, away * 0.35);
     B.cap.rotation.set(away * 0.3, open * Math.PI * 1.25 + idle * away * Math.sin(t * 0.7) * 0.15, away * 0.45);
 
+    const spray = P.spray;
     const bump = (c) => Math.max(0, 1 - Math.abs(spray - c) / 0.07);   // the button is pushed at each puff
     B.pump.position.y = -0.06 * Math.max(bump(0.03), bump(0.53)) * (spray > 0 ? 1 : 0);
 
-    // mist
+    // mist (sized with the bottle)
     it.scene.updateMatrixWorld();
     const m = it.mist;
     const noz = B.g.localToWorld(V1.copy(B.nozzle));
     B.g.getWorldQuaternion(Q);
-    const d0 = V2.set(1, it.sprayUp, 0.14).normalize().applyQuaternion(Q);
+    const d0 = V2.set(1, P.sprayUp, 0.14).normalize().applyQuaternion(Q);
     U.crossVectors(d0, UP).normalize();
     W.crossVectors(U, d0).normalize();
     for (let i = 0; i < m.N; i++) {
-      const s = m.seed[i];
-      const age = (spray - s.b) / 0.25;
+      const sd = m.seed[i];
+      const age = (spray - sd.b) / 0.25;
       const j = i * 3;
       if (spray <= 0 || age <= 0 || age >= 1) { m.alpha[i] = 0; m.pos[j] = m.pos[j + 1] = m.pos[j + 2] = 0; continue; }
       const e = 1 - Math.pow(1 - age, 3);
-      const dist = s.v * e * 2.8;
-      const off = s.sp * dist;
-      const sw = idle * Math.sin(t * 1.3 + s.ph) * 0.05 * age;
-      const cx = Math.cos(s.th) * off + sw, cy = Math.sin(s.th) * off;
+      const dist = sd.v * e * 2.8 * s;
+      const off = sd.sp * dist;
+      const sw = idle * Math.sin(t * 1.3 + sd.ph) * 0.05 * age * s;
+      const cx = Math.cos(sd.th) * off + sw, cy = Math.sin(sd.th) * off;
       m.pos[j] = noz.x + d0.x * dist + U.x * cx + W.x * cy;
-      m.pos[j + 1] = noz.y + d0.y * dist + U.y * cx + W.y * cy + age * age * 0.25;
+      m.pos[j + 1] = noz.y + d0.y * dist + U.y * cx + W.y * cy + age * age * 0.25 * s;
       m.pos[j + 2] = noz.z + d0.z * dist + U.z * cx + W.z * cy;
       m.alpha[i] = Math.min(1, age * 8) * Math.pow(1 - age, 1.4) * 0.42;
-      m.size[i] = s.s * (0.8 + age * 5);
+      m.size[i] = sd.s * (0.8 + age * 5) * s;
     }
     m.geo.attributes.position.needsUpdate = true;
     m.geo.attributes.aAlpha.needsUpdate = true;

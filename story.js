@@ -1,6 +1,13 @@
 /* =====================================================================
-   SCROLL STORY (top of the page)
-   The 3D bottle itself is moved by bottles.js. This file:
+   SCROLL STORY + THE TRAVELLING BOTTLE
+   One perfume bottle floats above the whole page. This file decides where it
+   is and what it does at each scroll position (window.__bottlePose):
+     top: arrives turning, shows its side, the cap lifts, it sprays
+     "La maison": cap back on, it flies into the arch
+     "Nos produits": it lands in its place, the Eau de parfum card
+     "Commander": it flies down, opens and sprays one last time
+   The landing spots are the elements with data-dock="..." in index.html.
+   bottles.js draws it. This file also:
    - changes the words as you scroll (data-from / data-to in index.html)
    - fills the gold progress line, lights the pink glow while it sprays
    - moves the bottle picture when the phone has no 3D
@@ -14,36 +21,106 @@
 
   const sec = document.querySelector('.story');
   const pin = sec && sec.querySelector('.story-pin');
-  if (pin) {
+  const bottle = document.querySelector('.story-bottle');
+  if (pin && bottle) {
     const caps = [...pin.querySelectorAll('.cap')];
-    const bottle = pin.querySelector('.story-bottle');
     const mist = pin.querySelector('.story-mist');
-    let ps = 0, last = -1;
+    const dock = (name) => document.querySelector(`[data-dock="${name}"]`);
+    const about = dock('about'), card = dock('card'), contact = dock('contact');
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const TAU = Math.PI * 2;
 
-    function tick() {
+    // where a landing spot is on the screen right now: centre (cx, cy) and bottle height (h)
+    const spot = (el, fy, fh) => { const r = el.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height * fy, h: r.height * fh }; };
+    // how far you must scroll for a landing spot to be in the middle of the screen
+    const keyOf = (el, y, maxY) => Math.min(maxY, el.getBoundingClientRect().top + y + el.offsetHeight / 2 - innerHeight / 2);
+
+    const pose = { cx: 0, cy: 0, h: 0, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, capX: 0, capY: 0, sprayUp: 0.16 };
+    window.__bottlePose = pose;
+    let first = true;
+
+    function target() {
+      const vw = innerWidth, vh = innerHeight, y = scrollY;
+      const tall = vw < vh * 0.8;
+      const maxY = document.documentElement.scrollHeight - vh;
+      const sTop = sec.getBoundingClientRect().top + y, run = Math.max(1, sec.offsetHeight - vh), sEnd = sTop + run;
+      const p = Math.min(1, Math.max(0, (y - sTop) / run));
+      const home = (shift) => ({ cx: vw / 2, cy: (tall ? 0.42 : 0.46) * vh - shift, h: (tall ? 0.36 : 0.44) * vh });
+      const T = { p, tall, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, sprayUp: tall ? 0.65 : 0.16 };
+      const fly = (A, B, t, bulge) => {   // glide from A to B, swinging out to the side, a bit smaller mid-air
+        const arc = Math.sin(Math.PI * t);
+        T.cx = lerp(A.cx, B.cx, t) + arc * bulge * vw;
+        T.cy = lerp(A.cy, B.cy, t);
+        T.h = lerp(A.h, B.h, t) * (1 - 0.12 * arc);
+        T.tilt = arc * 0.12;
+      };
+      const kA = about ? keyOf(about, y, maxY) : sEnd, kC = card ? keyOf(card, y, maxY) : kA, kE = contact ? keyOf(contact, y, maxY) : kC;
+      const phase = (from, to) => Math.min(1, Math.max(0, (y - from) / Math.max(1, to - from)));
+
+      if (y <= sEnd || !about) {
+        // 1) the top: arrives turning, shows its side, opens, sprays
+        const enter = smooth(0, 0.2, p), turn = smooth(0.2, 0.33, p) - smooth(0.36, 0.47, p);
+        Object.assign(T, home(Math.max(0, y - sEnd)));
+        T.h *= 0.7 + 0.3 * enter;
+        T.rot = -TAU * (1 - enter) + turn * 0.8;
+        T.tilt = turn * 0.05;
+        T.open = smooth(0.46, 0.56, p);
+        T.away = smooth(0.54, 0.64, p);
+        T.spray = Math.min(1, Math.max(0, (p - 0.62) / 0.26));
+      } else if (y < kA) {
+        // 2) cap back on, flies down into the arch of "La maison", turning once
+        const l = phase(sEnd, kA), t = smooth(0.1, 0.9, l);
+        fly(home(y - sEnd), spot(about, 0.56, 0.6), t, tall ? 0 : -0.05);
+        T.rot = TAU * t;
+        T.open = T.away = 1 - smooth(0, 0.35, l);
+        T.spray = 1 + l * 0.5;   // the last mist fades away
+      } else if (y < kC || !contact) {
+        // 3) from the arch to its place in the collection (the Eau de parfum card)
+        const t = smooth(0.12, 0.88, phase(kA, kC));
+        fly(spot(about, 0.56, 0.6), spot(card, 0.56, 0.66), t, tall ? 0.12 : 0.18);
+        T.rot = TAU * t;
+      } else {
+        // 4) out of the card, past the steps, down to "Commander": opens and sprays one last time
+        const l = phase(kC, kE), t = smooth(0.08, 0.85, l);
+        fly(spot(card, 0.56, 0.66), spot(contact, 0.5, 0.95), t, tall ? 0.18 : 0.3);
+        T.rot = -TAU * t;
+        T.open = smooth(0.6, 0.78, l);
+        T.away = smooth(0.72, 0.88, l);
+        T.spray = Math.min(1, Math.max(0, (l - 0.84) / 0.16)) * 0.95;
+        T.sprayUp = 0.35;
+      }
+      T.capX = Math.min(T.h * (tall ? 0.42 : 0.63), vw / 2 - 30);
+      T.capY = T.h * (tall && p < 1 ? -0.11 : 0.11);
+      return T;
+    }
+
+    let lastT = performance.now();
+    function tick(now) {
       requestAnimationFrame(tick);
+      const T = target();
+      const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+      const k = first || calm ? 1 : 1 - Math.exp(-dt * 10);   // follows the finger softly, same speed on every phone
+      first = false;
+      for (const key in pose) pose[key] += (T[key] - pose[key]) * k;
+
+      // the top section: words, gold line, pink glow
       const r = sec.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) return;   // off screen: nothing to do
-      const run = r.height - innerHeight;
-      const p = run > 0 ? clamp(-r.top / run) : 0;
-      ps += (p - ps) * (calm ? 1 : 0.14);
-      if (Math.abs(p - ps) < 1e-4) ps = p;
+      if (r.bottom > 0) {
+        const spray = Math.min(1, Math.max(0, (T.p - 0.62) / 0.26));
+        pin.style.setProperty('--p', T.p.toFixed(4));
+        pin.style.setProperty('--spray', spray.toFixed(3));
+        caps.forEach((c) => c.classList.toggle('on', T.p >= +c.dataset.from && T.p < +c.dataset.to));
+      }
+
+      // no 3D on this phone: the bottle picture travels instead (and a soft mist at the top)
       const live3D = bottle.classList.contains('is-3d');
-      if (ps === last && live3D) return;
-      last = ps;
-
-      const spray = clamp((ps - 0.62) / 0.26);
-      pin.style.setProperty('--p', ps.toFixed(4));
-      pin.style.setProperty('--spray', spray.toFixed(3));
-      caps.forEach((c) => c.classList.toggle('on', p >= +c.dataset.from && p < +c.dataset.to));
-
-      // no 3D on this phone: move the bottle picture instead, and show a soft mist
       mist.classList.toggle('show', !live3D);
       const pic = bottle.querySelector('.render');
       if (!live3D && pic) {
-        const enter = smooth(0, 0.2, ps), turn = smooth(0.2, 0.33, ps) - smooth(0.36, 0.47, ps);
-        pic.style.transform = `translateY(${(1 - enter) * 14}vh) scale(${0.7 + 0.3 * enter}) rotate(${turn * -5}deg)`;
-      } else if (pic) pic.style.transform = '';
+        const H0 = pic.offsetHeight || 1, W0 = pic.offsetWidth;
+        const sc = (pose.h * 1.08) / H0;
+        pic.style.transform = `translate(${(pose.cx - (W0 * sc) / 2).toFixed(1)}px, ${(pose.cy - (H0 * sc) / 2).toFixed(1)}px) scale(${sc.toFixed(4)}) rotate(${(-pose.tilt * 40).toFixed(2)}deg)`;
+      }
     }
     requestAnimationFrame(tick);
 

@@ -26,13 +26,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 
   <!-- 3D library (Three.js), loaded from the internet, used by bottles.js -->
   <script src="images/logo-data.js" defer></script>
-  <script src="debug.js?v=12"></script>
-  <script src="story.js?v=12" defer></script>
-  <script src="bottles.js?v=12" defer></script>
+  <script src="debug.js?v=13"></script>
+  <script src="story.js?v=13" defer></script>
+  <script src="bottles.js?v=13" defer></script>
 </head>
 <body>
 
@@ -120,9 +120,6 @@
       <div class="story-glow" aria-hidden="true"></div>
       <span class="story-word" aria-hidden="true">Parfum</span>
       <div class="story-mist" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="three story-bottle" role="img" aria-label="Flacon Eau de parfum Tib El Ward : il tourne, s'ouvre et vaporise" data-bottle="parfum" data-liquid="#e9b44c" data-story="1">
-        <span class="render" aria-hidden="true" style="--m:url(images/renders/parfum.png?v=10)"><img src="images/renders/parfum.png?v=10" alt="" decoding="async"></span>
-      </div>
 
       <!-- the words change as you scroll (data-from / data-to = how far down, 0 to 1) -->
       <div class="story-caps">
@@ -175,10 +172,7 @@
   <!-- ===== ABOUT ===== -->
   <section id="about" class="section about">
     <div class="about-art">
-      <div class="about-frame">
-        <div class="three about-3d" role="img" aria-label="Huile fortifiante et beurre corporel Tib El Ward" data-photo="photos/about.png" data-bottle="huile,jar">
-          <span class="render" aria-hidden="true" style="--m:url(images/renders/about.png?v=10)"><img src="images/renders/about.png?v=10" alt="" decoding="async"></span>
-        </div>
+      <div class="about-frame" data-dock="about">
       </div>
     </div>
 
@@ -219,9 +213,7 @@
     <div class="products">
 
       <article class="product">
-        <div class="photo three" style="--tint:#f5ecd9" role="img" aria-label="Eau de parfum Tib El Ward" data-photo="photos/parfum.png" data-bottle="parfum" data-liquid="#e9b44c">
-          <span class="render" aria-hidden="true" style="--m:url(images/renders/parfum.png?v=10)"><img src="images/renders/parfum.png?v=10" alt="" decoding="async"></span>
-        </div>
+        <div class="photo" style="--tint:#f5ecd9" data-dock="card" role="img" aria-label="Eau de parfum Tib El Ward"></div>
         <h3>Eau de parfum</h3>
         <p class="notes">Notre signature · longue tenue</p>
         <div class="product-foot">
@@ -309,6 +301,7 @@
     <svg aria-hidden="true" class="petal p6"><use href="#petal"/></svg>
     <svg aria-hidden="true" class="petal p7"><use href="#petal"/></svg>
 
+    <div class="contact-dock" data-dock="contact" aria-hidden="true"></div>
     <p class="eyebrow">Commander</p>
     <h2>Trouvez <em>votre</em> parfum</h2>
     <p class="lead">Envoyez-nous un message pour commander ou créer votre parfum personnalisé.</p>
@@ -331,6 +324,12 @@
 
 
   </main>
+
+  <!-- THE TRAVELLING BOTTLE: floats above the whole page and follows the scroll
+       (story.js says where it goes, bottles.js draws it) -->
+  <div class="three story-bottle" role="img" aria-label="Flacon Eau de parfum Tib El Ward : il tourne, s'ouvre et vaporise" data-bottle="parfum" data-liquid="#e9b44c" data-story="1">
+    <span class="render" aria-hidden="true" style="--m:url(images/renders/parfum.png?v=10)"><img src="images/renders/parfum.png?v=10" alt="" decoding="async"></span>
+  </div>
 
   <footer>
     <span class="footer-logo"><img src="images/logo-original.jpg" alt="Tib El Ward logo" width="110" height="110" loading="lazy"></span>

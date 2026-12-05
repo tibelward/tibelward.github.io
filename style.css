@@ -609,8 +609,14 @@ a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent
 }
 @keyframes shine { 0%, 15% { background-position: 100% 0; } 65%, 100% { background-position: 0% 0; } }
 
-.story-bottle { position: absolute !important; inset: 0; }
-.story-bottle > .render { inset: 12% 30% 33%; transition: none; }
+/* the travelling bottle: one layer over the whole page, clicks go through it */
+.story-bottle { position: fixed !important; inset: 0; z-index: 6; pointer-events: none; cursor: default; }
+.story-bottle canvas { pointer-events: none; }
+/* picture used when the phone has no 3D: story.js moves and sizes it */
+.story-bottle > .render { inset: auto; left: 0; top: 0; height: 50vh; width: calc(50vh * 341 / 480); transform-origin: 0 0; }
+
+/* landing spot above the "Commander" title */
+.contact-dock { height: 240px; margin: -40px auto 10px; max-width: 320px; }
 
 /* picture mist, only when the phone has no 3D */
 .story-mist { display: none; position: absolute; left: 52%; top: 14%; width: 55vmin; height: 34vmin; pointer-events: none; opacity: var(--spray, 0); }
@@ -668,7 +674,7 @@ a, button { touch-action: manipulation; -webkit-tap-highlight-color: transparent
   .story { height: 420vh; }
   .story-word { top: 36%; }
   .story-bar { right: 10px; height: 22vh; }
-  .story-bottle > .render { inset: 14% 18% 36%; }
+  .contact-dock { height: 190px; margin-top: -30px; }
   .cap h1, .cap h2 { font-size: clamp(2rem, 8.6vw, 2.6rem); }
   .cap p { font-size: 0.95rem; }
   .cap-btns { flex-wrap: nowrap; gap: 10px; margin-top: 16px !important; }
