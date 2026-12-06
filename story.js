@@ -27,7 +27,7 @@
     { liquid: [240, 232, 238], acc: [206, 196, 236] },   // Musc blanc
     { liquid: [128, 62, 28], acc: [214, 128, 72] },      // Oud
   ];
-  const AMBER = [238, 162, 140];   // the usual perfume colour (peach, like the real bottle)
+  const AMBER = [233, 180, 76];   // the usual perfume colour
 
   const POSES = [
     { d: { x: 0.5, y: 0.46, h: 0.56 }, p: { x: 0.5, y: 0.36, h: 0.36 }, acc: [224, 90, 134] },   // 1 hero
@@ -221,7 +221,7 @@
       const dots = {
         cap: [-0.12 * c, -(0.99 + 0.85 * open) / 2.68],
         pump: [0.05, -0.85 / 2.68],
-        rose: [-0.1 * c, -0.225],          // the gold rose at the neck
+        label: [-0.13 * c, 0.146],
         glass: [0.28 * c + 0.06, 0.26],
       };
       const vw = M.vw, edge = phone ? 12 : 24, need = phone ? 92 : 120;   // keep the words inside the screen

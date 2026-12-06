@@ -57,7 +57,7 @@ function showPhoto(el) {
    play 36 pictures of the real 3D bottle, one every 10 degrees, like a
    flipbook: it sways, floats, spins on a new slide and can be dragged.
    The pictures are images/renders/<name>-spin.webp (6 x 6 grid). */
-const FLIP_SIZE = { parfum: [356, 480], musk: [560, 406], huile: [300, 480], jar: [560, 403], about: [560, 371] };
+const FLIP_SIZE = { parfum: [341, 480], musk: [560, 406], huile: [300, 480], jar: [560, 403], about: [560, 371] };
 function startFlipbooks(els) {
   const N = 36, COLS = 6, ROWS = 6;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,7 +90,7 @@ function startFlipbooks(els) {
       b.visible = en.isIntersecting;
       if (b.visible && !b.loaded) {
         b.loaded = true;
-        const url = `images/renders/${name}-spin.webp?v=24`;
+        const url = `images/renders/${name}-spin.webp?v=10`;
         const img = new Image();
         img.onload = () => { a.style.backgroundImage = nxt.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
         img.src = url;
@@ -154,12 +154,11 @@ function startFlipbooks(els) {
 
   // the 3D library lives in the site itself (vendor/), so it works on older
   // iPhones too; the CDN copy is only a backup (e.g. when opened as a file)
-  let THREE, RoundedBoxGeometry, RGBELoader = null;
+  let THREE, RoundedBoxGeometry;
   const v = new URL('vendor/', document.currentScript ? document.currentScript.src : location.href);
   try {
     THREE = await import(new URL('three.module.js', v).href);
     ({ RoundedBoxGeometry } = await import(new URL('RoundedBoxGeometry.js', v).href));
-    try { ({ RGBELoader } = await import(new URL('RGBELoader.js', v).href)); } catch (e) { /* plain studio lights then */ }
   } catch (e) {
     try {
       const cdn = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
@@ -237,16 +236,6 @@ function startFlipbooks(els) {
     i.src = window.LOGO_DATA;
   });
 
-  /* ---------- a real photo studio, captured in 360° (a free HDRI from Poly Haven, CC0).
-     The glass, the gold and the rose reflect its real softboxes and windows,
-     which is what makes them look photographed instead of computer-made. ---------- */
-  const envUrl = new URL('../images/env/studio_small_09_1k.hdr', v).href;
-  const hdr = !RGBELoader ? null : await new Promise((resolve) => {
-    try { new RGBELoader().load(envUrl, (t) => { t.mapping = THREE.EquirectangularReflectionMapping; resolve(t); }, undefined, () => resolve(null)); }
-    catch (e) { resolve(null); }
-  });
-  (window.__diag || function () {})(hdr ? 'studio light map loaded' : 'studio light map missing: simple studio');
-
   /* ---------- the white label with the brand logo ---------- */
   function label(name, sub, wide) {
     const c = document.createElement('canvas');
@@ -280,7 +269,7 @@ function startFlipbooks(els) {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, transparent: true });   // transparent: the glass does not bend it
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 });
   }
 
   /* ---------- soft shadow under a bottle ---------- */
@@ -315,218 +304,31 @@ function startFlipbooks(els) {
     return m;
   }
 
-  /* ---------- REAL GLASS (for the perfume bottle) ----------
-     Real see-through glass: it bends what is behind it (the perfume), with the
-     thickness of a heavy bottle. On top, a "reflections only" layer for the
-     bright studio windows on its faces and edges. */
-  const crystal = (thickness, tint = 0xffffff) => new THREE.MeshPhysicalMaterial({
-    color: tint, metalness: 0, roughness: 0, transmission: 1, thickness, ior: 1.52,
-    attenuationColor: new THREE.Color(0xf2fbf6), attenuationDistance: 3.5,   // very slight green of thick glass
-    specularIntensity: 1, envMapIntensity: 1, transparent: true, depthWrite: false,
-  });
-  function addCrystal(group, geo, y, thickness, z = 0, x = 0, shine = 1.6, refract = false) {
-    // refract = true: real light-bending glass. It costs a whole extra drawing pass every frame and
-    // barely shows on this bottle (the perfume fills it), so it is off: phones stay smooth
-    const body = refract ? add(group, geo, crystal(thickness), y, z, x) : null;
-    const tint = add(group, geo, glassBody(0xf4f8ff), y, z, x);
-    tint.material.opacity = shine > 2 ? 0.16 : 0.07; tint.material.envMapIntensity = shine > 2 ? 2 : 1.2;   // the stopper: clearer crystal
-    const s = glassShine(); s.envMapIntensity = shine;
-    if (shine < 2) s.clearcoat = 0;   // the big body: one reflection, not two (sides stayed too white)
-    const top = add(group, geo, s, y, z, x);
-    if (body) body.renderOrder = 2;
-    tint.renderOrder = 3; top.renderOrder = 4;
-    return tint;
-  }
-
-  // the light caught inside cut crystal: bright bands near the bevels, a soft glow on top
-  const crystalGlints = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
-    const band = (x, w, a) => {
-      const gr = g.createLinearGradient(x - w, 0, x + w, 0);
-      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(x - w, 0, 2 * w, 256);
-    };
-    band(30, 10, 0.9); band(62, 22, 0.35); band(178, 34, 0.45); band(226, 9, 0.85);
-    const top = g.createLinearGradient(0, 0, 0, 256);   // canvas top = bottom of the stopper
-    top.addColorStop(0, 'rgba(255,255,255,0.35)'); top.addColorStop(0.25, 'rgba(255,255,255,0)');
-    top.addColorStop(0.8, 'rgba(255,255,255,0)'); top.addColorStop(1, 'rgba(255,255,255,0.5)');
-    g.fillStyle = top; g.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(c);
-  })();
-
-  // a tall window reflected on the glass: a thin bright line near one edge, a wide soft one near the other
-  const glassStreaks = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
-    const band = (x, w, a) => {
-      const gr = g.createLinearGradient(x - w, 0, x + w, 0);
-      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(x - w, 0, 2 * w, 256);
-    };
-    band(16, 5, 0.75); band(34, 14, 0.22); band(205, 30, 0.16); band(244, 4, 0.6);
-    const fade = g.createLinearGradient(0, 0, 0, 256);   // softer towards the bottom
-    fade.addColorStop(0, 'rgba(0,0,0,0.55)'); fade.addColorStop(0.5, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,0.1)');
-    g.fillStyle = fade; g.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(c);
-  })();
-
-  // a soft light-to-dark map: the perfume looks deeper at its edges, brighter in the middle (like real liquid)
-  const depthMap = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    const r = g.createRadialGradient(118, 100, 10, 128, 128, 190);
-    r.addColorStop(0, '#ffffff'); r.addColorStop(0.55, '#f1e9e6'); r.addColorStop(1, '#b9a6a2');
-    g.fillStyle = r; g.fillRect(0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  })();
-  const perfume = (color) => new THREE.MeshPhysicalMaterial({
-    color, map: depthMap, metalness: 0, roughness: 0.22, envMapIntensity: 0.9,   // the glass on top gives the shine
-    emissive: new THREE.Color(color), emissiveMap: depthMap, emissiveIntensity: 0.28,   // light passing through the perfume
-  });
-
-  /* ---------- THE GOLD FABRIC ROSE ----------
-     Made petal by petal: each petal is a soft cupped shape that curls out at
-     its top, in rings that open more and more around a tight bud.
-     Satin champagne-gold fabric, darker deep inside between the petals. */
-  const satin = (() => {
-    // fine woven threads, so the light catches the fabric
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d');
-    g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(255,255,255,${0.12 + Math.random() * 0.12})`; g.fillRect(0, i, 128, 1); }
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.15})`; g.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 1); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3);
-    return new THREE.MeshPhysicalMaterial({
-      color: 0xa58b47, metalness: 0.62, roughness: 0.42, bumpMap: t, bumpScale: 0.6,
-      sheen: 1, sheenColor: new THREE.Color(0xfff1c8), sheenRoughness: 0.32,
-      vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.25,
-    });
-  })();
-
-  // one petal = a curved piece of a cup around the rose's middle: it wraps around the
-  // centre, opens outward towards its round top edge, and ripples a little like fabric
-  function petal(a0, span, r, h, t0, t1, y0, seed, pos, col, idx, uv) {
-    const NU = 16, NV = 14, base = pos.length / 3;
-    for (let j = 0; j <= NV; j++) {
-      for (let i = 0; i <= NU; i++) {
-        const u = (i / NU) * 2 - 1;
-        const vv = (j / NV) * (1 - 0.36 * u * u);                      // round top edge
-        // walk up the petal, opening more and more (t0 at the base → t1 at the top)
-        let rho = r, y = y0;
-        const steps = 12, dl = (vv * h) / steps;
-        for (let k = 0; k < steps; k++) {
-          const tt = t0 + (t1 - t0) * Math.pow((k + 0.5) / steps * vv, 1.5);
-          rho += Math.sin(tt) * dl; y += Math.cos(tt) * dl;
-        }
-        rho += 0.006 * Math.sin(u * 4 + seed) * vv + 0.004 * Math.sin(vv * 9 + seed);   // fabric ripples
-        const w = 0.5 + 0.5 * Math.sin(Math.min(1, vv * 2.2) * Math.PI / 2);          // narrow at the base
-        const th = a0 + u * (span / 2) * w;
-        pos.push(Math.sin(th) * rho, y, Math.cos(th) * rho);
-        const shade = 0.18 + 0.82 * Math.pow(vv, 0.9);                 // dark deep inside, light at the edges
-        col.push(shade, shade * 0.95, shade * 0.84);
-      }
-    }
-    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
-      const a = base + j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) uv.push(i / NU, j / NV);
-  }
-
-  function rose(size) {
-    const R = new THREE.Group();
-    // rings, from the tight spiral bud in the middle to the open petals outside
-    const rings = [
-      { n: 3, r: 0.018, h: 0.15, span: 2.9, t0: -0.2, t1: 0.05 },
-      { n: 4, r: 0.04, h: 0.18, span: 2.3, t0: -0.05, t1: 0.4 },
-      { n: 5, r: 0.068, h: 0.2, span: 1.9, t0: 0.12, t1: 0.85 },
-      { n: 5, r: 0.095, h: 0.21, span: 2.0, t0: 0.28, t1: 1.05 },
-      { n: 6, r: 0.125, h: 0.2, span: 1.7, t0: 0.45, t1: 1.2 },
-      { n: 7, r: 0.15, h: 0.17, span: 1.45, t0: 0.65, t1: 1.38 },
-    ];
-    let seed = 7;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const pos = [], col = [], idx = [], uv = [];
-    rings.forEach((k, j) => {
-      for (let i = 0; i < k.n; i++) {
-        const a = (i / k.n) * Math.PI * 2 + j * 1.1 + (rnd() - 0.5) * 0.35;
-        petal(a, k.span * (0.92 + rnd() * 0.16), k.r, k.h * (0.92 + rnd() * 0.16),
-          k.t0, k.t1 + (rnd() - 0.5) * 0.15, -j * 0.022, rnd() * 6, pos, col, idx, uv);
-      }
-    });
-    const geo = new THREE.BufferGeometry();   // all petals in one piece: one draw for the whole rose
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    R.add(new THREE.Mesh(geo, satin));
-    const bud = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), satin);   // closes the heart of the rose
-    bud.position.y = 0.05; bud.scale.set(1, 1.4, 1);
-    bud.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(bud.geometry.attributes.position.count * 3).fill(0.35), 3));
-    R.add(bud);
-    R.scale.setScalar(size);
-    return R;
-  }
-
   /* ---------- the bottles (every bottle stands on y = 0) ---------- */
   const BUILD = {
-    // Main perfume (like the real Tib El Ward bottle): heavy rectangular glass with a
-    // thick base, a cut-crystal stopper and a gold fabric rose at the neck
-    parfum(color = '#eea28c') {
+    // Main perfume: rectangular glass with a thick base and a square gold cap
+    parfum(color = '#e9b44c') {
       const g = new THREE.Group();
-      const W = 1.5, H = 1.92, D = 0.72;
-      // the perfume, above the thick glass base and inside the thick walls
-      const juice = add(g, box(W - 0.09, H - 0.22, D - 0.1, 0.035), perfume(color), 0.17 + (H - 0.22) / 2);
-      // the thick glass base shows a pink glow of the perfume reflected inside it
-      const glow = add(g, box(W - 0.12, 0.1, D - 0.14, 0.03),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }), 0.09);
-      glow.renderOrder = 1;
-      addCrystal(g, box(W, H, D, 0.05), H / 2, D, 0, 0, 1.25, false);   // the glass body
-      const sheen = add(g, box(W + 0.002, H + 0.002, D + 0.002, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff,
-        alphaMap: glassStreaks, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }), H / 2);
-      sheen.renderOrder = 5;                                           // reflections of a tall window on the glass
-      // short glass neck + thin gold collar (mostly hidden by the rose)
-      addCrystal(g, cyl(0.17, 0.12), H + 0.06, 0.34, 0, 0, 1.6, false);
-      add(g, cyl(0.2, 0.04), gold(0.18), H + 0.02);
-      // the spray pump, under the stopper (seen through the crystal, like a real bottle)
+      const juice = add(g, box(1.22, 1.42, 0.52, 0.05), liquid(color), 0.98);   // perfume (above the thick glass base)
+      addGlass(g, box(1.42, 1.82, 0.74, 0.12), 0.91, 0, 0, 0xfff4e0);  // glass, with a thick base
+      add(g, cyl(0.025, 1.55), glossy(0xf5f0ea, 0.4), 1.05);           // thin tube inside
+      add(g, cyl(0.17, 0.1), gold(0.12), 1.86);                        // gold collar
+      add(g, cyl(0.13, 0.14), gold(0.2), 1.95);                        // neck
+      // the spray pump, hidden under the cap until the cap comes off
       const pump = new THREE.Group();
-      add(pump, cyl(0.05, 0.12), gold(0.16), H + 0.17);                // stem
-      add(pump, cyl(0.09, 0.1), gold(0.1), H + 0.26);                  // push button
-      const hole = add(pump, cyl(0.025, 0.03), glossy(0x1a1012, 0.3), H + 0.27, 0, 0.09);   // nozzle hole (faces right)
+      add(pump, cyl(0.06, 0.12), gold(0.16), 2.07);                    // stem
+      add(pump, cyl(0.11, 0.13), gold(0.1), 2.18);                     // push button
+      const hole = add(pump, cyl(0.03, 0.03), glossy(0x1a1012, 0.3), 2.19, 0, 0.11);   // nozzle hole (faces right)
       hole.rotation.z = Math.PI / 2;
       g.add(pump);
-      // the cut-crystal stopper: a block with flat bevelled facets, its own piece so it can lift off
+      // the cap is its own piece so it can lift off
       const cap = new THREE.Group();
-      const sw = 1.0, sh = 0.6, sd = 0.56, bev = 0.1, c = 0.08;
-      const s = new THREE.Shape();
-      const hw = sw / 2 - bev, hh = sh / 2 - bev;
-      s.moveTo(-hw + c, -hh); s.lineTo(hw - c, -hh); s.lineTo(hw, -hh + c); s.lineTo(hw, hh - c);
-      s.lineTo(hw - c, hh); s.lineTo(-hw + c, hh); s.lineTo(-hw, hh - c); s.lineTo(-hw, -hh + c); s.closePath();
-      const sg = new THREE.ExtrudeGeometry(s, { depth: sd - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 1, curveSegments: 1 });
-      sg.center();
-      { // simple front-facing picture coordinates, for the reflections painted inside
-        const P = sg.attributes.position, uvs = [];
-        for (let i = 0; i < P.count; i++) uvs.push(P.getX(i) / sw + 0.5, P.getY(i) / sh + 0.5);
-        sg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      }
-      addCrystal(cap, sg, H + 0.1 + sh / 2, 0.9, 0, 0, 3, false);
-      const glints = add(cap, sg, new THREE.MeshBasicMaterial({ color: 0xffffff, alphaMap: crystalGlints, transparent: true,
-        opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }), H + 0.1 + sh / 2);
-      glints.renderOrder = 5;
+      add(cap, box(0.64, 0.64, 0.64, 0.09), gold(0.14), 2.33);         // square gold cap
+      add(cap, box(0.66, 0.05, 0.66, 0.02), gold(0.3), 2.03);          // thin ring under the cap
       g.add(cap);
-      // the gold rose, in front of the neck, facing you and a little up
-      const flower = rose(1.3);
-      flower.position.set(0, H + 0.02, D / 2 + 0.05);   // in front of the stopper and the glass, like the real one
-      flower.rotation.x = Math.PI / 2 - 0.55;
-      g.add(flower);
-      add(g, new THREE.PlaneGeometry(0.8, 0.98), label('Eau de parfum', '50 ml'), 0.98, D / 2 + 0.004); // label
-      g.add(shadow(2.3));
-      return { g, w: W, h: 2.68, cap, pump, juice, glow, nozzle: new THREE.Vector3(0.12, H + 0.27, 0) };
+      add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
+      g.add(shadow(2.2));
+      return { g, w: 1.42, h: 2.68, cap, pump, juice, nozzle: new THREE.Vector3(0.13, 2.19, 0) };
     },
 
     // Pack of 4 small musks with gold caps
@@ -588,7 +390,7 @@ function startFlipbooks(els) {
     renderer.toneMappingExposure = 1.05;
     renderer.setClearColor(0x000000, 0);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const env = (hdr ? pmrem.fromEquirectangular(hdr) : pmrem.fromScene(studio(), 0.02)).texture;   // studio reflections
+    const env = pmrem.fromScene(studio(), 0.02).texture;   // studio reflections
     pmrem.dispose();
     const v = { renderer, env, owner: null, w: 0, h: 0 };
     // if the phone drops this view (low memory), throw it away; a new one is made next frame
@@ -764,7 +566,6 @@ function startFlipbooks(els) {
     // colours: the perfume inside, and a coloured light from behind (the chapter's colour)
     if (P.lr != null) {
       B.juice.material.color.setRGB(P.lr / 255, P.lg / 255, P.lb / 255, THREE.SRGBColorSpace);
-      if (B.glow) B.glow.material.color.copy(B.juice.material.color);
       it.rim.color.setRGB(P.ar / 255, P.ag / 255, P.ab / 255, THREE.SRGBColorSpace);
       it.back.color.copy(it.rim.color);
       it.rim.intensity = 2.2; it.back.intensity = 2.6;
