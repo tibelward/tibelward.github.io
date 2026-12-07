@@ -22,10 +22,10 @@
 
   /* the scents (chapter 5): perfume colour and light colour, in r, g, b */
   const SCENTS = [
-    { liquid: [232, 106, 146], acc: [255, 111, 156] },   // Rose de Tunis
-    { liquid: [233, 160, 52], acc: [242, 170, 70] },     // Ambre doré
-    { liquid: [240, 232, 238], acc: [206, 196, 236] },   // Musc blanc
-    { liquid: [128, 62, 28], acc: [214, 128, 72] },      // Oud
+    { liquid: [242, 155, 184], acc: [255, 111, 156] },          // Freska: rose
+    { liquid: [246, 224, 142], acc: [238, 214, 128] },          // Élyse: light yellow
+    { liquid: [226, 163, 26], acc: [242, 170, 70] },            // Floria: dark yellow
+    { liquid: [241, 205, 69], acc: [246, 204, 84], lab: 1 },    // Vanilla: all yellow, label too
   ];
   const AMBER = [233, 180, 76];   // the usual perfume colour
 
@@ -49,7 +49,7 @@
     if (i === 4) {
       T.rot = q * TAU * 0.5;
       const s = SCENTS[chosen >= 0 ? chosen : Math.min(3, Math.floor(q * 4))];
-      T.liquid = s.liquid; T.acc = s.acc;
+      T.liquid = s.liquid; T.acc = s.acc; T.lab = s.lab || 0;
     }
     if (i === 5) T.rot = 0;
   }
@@ -63,7 +63,7 @@
 
   if (chaps.length && bottle) {
     const pose = { cx: 0, cy: 0, h: 0, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, capX: 0, capY: 0, sprayUp: 0.16,
-      lr: 233, lg: 180, lb: 76, ar: 224, ag: 90, ab: 134, glow: 1, still: 0 };
+      lr: 233, lg: 180, lb: 76, ar: 224, ag: 90, ab: 134, glow: 1, still: 0, lab: 0 };
     window.__bottlePose = pose;
     let first = true, lastT = performance.now();
 
@@ -111,7 +111,7 @@
 
     function stateAt(i, q, vw, vh, phone, intro) {
       const k = POSES[i], at = phone ? k.p : k.d;
-      const T = { cx: at.x * vw, cy: at.y * vh, h: at.h * vh, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, acc: k.acc, liquid: AMBER };
+      const T = { cx: at.x * vw, cy: at.y * vh, h: at.h * vh, rot: 0, tilt: 0, open: 0, away: 0, spray: 0, acc: k.acc, liquid: AMBER, lab: 0 };
       act(i, q, T, intro);
       return T;
     }
@@ -135,7 +135,7 @@
         if (out > 0 && i < last) {   // glide to the next chapter's pose
           const B = stateAt(i + 1, 0, vw, vh, phone, intro), t = smooth(0.05, 0.95, out);
           const spray = T.spray > 0 && B.spray === 0 ? T.spray + t * 0.5 : lerp(T.spray, B.spray, t);
-          for (const key of ['cx', 'cy', 'h', 'rot', 'tilt', 'open', 'away']) T[key] = lerp(T[key], B[key], t);
+          for (const key of ['cx', 'cy', 'h', 'rot', 'tilt', 'open', 'away', 'lab']) T[key] = lerp(T[key], B[key], t);
           T.h *= 1 - 0.08 * Math.sin(Math.PI * t);
           T.spray = spray;
           T.acc = mix(T.acc || [224, 90, 134], B.acc || [224, 90, 134], t);

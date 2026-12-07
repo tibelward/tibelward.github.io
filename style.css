@@ -326,3 +326,103 @@ footer p { margin: 4px 0; }
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .copy > *, .spec.br, .ghost, .callouts li { filter: none !important; }
 }
+
+/* ===== THE SHOP PANEL (shop.js): every version of a product, with "Acheter" on WhatsApp ===== */
+.product[data-product] { cursor: pointer; }
+.product[data-product] .photo { transition: border-color 0.3s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (hover: hover) { .product[data-product]:hover .photo { border-color: rgba(246, 238, 240, 0.32); transform: translateY(-4px); } }
+button.product-cta { background: none; font-family: inherit; cursor: pointer; }
+.product-cta:focus-visible, .shop-x:focus-visible, .v-buy:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.social-wa { border-color: rgba(37, 211, 102, 0.55); }
+.social-wa svg { color: #25d366; }
+.wa-num { color: var(--dim); font-weight: 400; letter-spacing: 0.02em; }
+.social-wa:hover svg, .social-wa:hover .wa-num { color: inherit; }
+
+html.shop-open, html.shop-open body { overflow: hidden; }
+.shop {
+  --acc: 242, 176, 74;
+  position: fixed; inset: 0; margin: auto; padding: 0; border: 0;
+  width: min(1080px, calc(100vw - 48px)); max-width: none; max-height: min(88vh, 900px); height: fit-content;
+  background: transparent; color: var(--ink); overflow: visible;
+}
+.shop:not([open]) { display: none; }
+.shop::backdrop { background: rgba(6, 2, 4, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.shop[open] { animation: shop-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.shop[open]::backdrop { animation: fade-in 0.3s ease; }
+.shop.closing { animation: shop-out 0.22s ease forwards; }
+.shop.closing::backdrop { animation: fade-out 0.22s ease forwards; }
+@keyframes shop-in { from { opacity: 0; transform: translateY(24px) scale(0.98); } }
+@keyframes shop-out { to { opacity: 0; transform: translateY(16px) scale(0.98); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+.shop-in {
+  max-height: inherit; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 34px 34px 26px; border-radius: 28px; border: 1px solid var(--line);
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, #2a1620, #120a0d 70%);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+}
+.shop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 26px; }
+.shop-head .kicker { margin-bottom: 8px; }
+.shop-sub { margin: 10px 0 0; color: var(--dim); font-size: 0.92rem; }
+.shop-x {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--ink); cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+.shop-x svg { width: 20px; height: 20px; }
+.shop-x:hover { background: var(--ink); color: var(--bg); }
+.variants { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.variants.n1 { grid-template-columns: minmax(0, 420px); justify-content: center; }
+.variants.n5 { grid-template-columns: repeat(4, 1fr); }
+.variants.n5 .variant:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; }
+.variant {
+  display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
+  border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01));
+}
+.v-pic {
+  height: 230px; display: flex; padding: 18px; overflow: hidden; box-sizing: border-box;
+  background: radial-gradient(ellipse 70% 65% at 50% 62%, rgba(255, 255, 255, 0.07), transparent 75%);
+  background: radial-gradient(ellipse 70% 65% at 50% 62%, color-mix(in srgb, var(--c) 30%, transparent), transparent 75%);
+}
+.v-pic img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.45)); }
+.v-tx { padding: 4px 18px 18px; display: flex; flex-direction: column; flex: 1; }
+.v-tx h3 { font-size: 1.3rem; letter-spacing: -0.02em; line-height: 1.1; }
+.v-shade { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--ink); }
+.v-shade i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.v-det { margin: 6px 0 14px; font-size: 0.8rem; color: var(--dim); line-height: 1.45; flex: 1; }
+.v-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.v-foot .price { font-weight: 700; font-size: 1rem; }
+.v-buy { padding: 10px 20px; font-size: 0.82rem; }
+.shop-note { margin: 22px 0 0; text-align: center; font-size: 0.8rem; color: var(--dim); }
+
+@media (max-width: 960px) {
+  .variants, .variants.n5 { grid-template-columns: repeat(2, 1fr); }
+  .variants.n5 .variant:first-child { grid-template-columns: 1fr 1fr; }
+}
+/* phones: the panel slides up from the bottom, 2 versions per row */
+@media (max-width: 640px) {
+  .shop { inset: auto 0 0 0; margin: 0; width: 100%; max-height: 92vh; max-height: 92dvh; }
+  .shop[open] { animation: sheet-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .shop.closing { animation: sheet-out 0.22s ease forwards; }
+  @keyframes sheet-in { from { transform: translateY(100%); } }
+  @keyframes sheet-out { to { transform: translateY(100%); } }
+  .shop-in { padding: 22px 14px calc(18px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; border-bottom: 0; }
+  .shop-head { margin-bottom: 18px; padding: 0 4px; }
+  .shop-head .mid { font-size: 1.9rem; }
+  .shop-sub { font-size: 0.82rem; }
+  .variants { gap: 10px; }
+  .variants.n1 { grid-template-columns: 1fr; }
+  .variants.n5 .variant:first-child { grid-template-columns: 1fr; }
+  .variant { border-radius: 18px; }
+  .v-pic { height: 150px; padding: 12px; }
+  .v-tx { padding: 2px 12px 12px; }
+  .v-tx h3 { font-size: 1.05rem; }
+  .v-shade, .v-det { font-size: 0.72rem; }
+  .v-det { margin-bottom: 10px; }
+  .v-foot { flex-direction: column; align-items: stretch; gap: 8px; }
+  .v-foot .price { font-size: 0.92rem; }
+  .v-buy { padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop[open], .shop.closing, .shop[open]::backdrop, .shop.closing::backdrop { animation: none !important; }
+}

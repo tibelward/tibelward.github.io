@@ -57,7 +57,7 @@ function showPhoto(el) {
    play 36 pictures of the real 3D bottle, one every 10 degrees, like a
    flipbook: it sways, floats, spins on a new slide and can be dragged.
    The pictures are images/renders/<name>-spin.webp (6 x 6 grid). */
-const FLIP_SIZE = { parfum: [356, 480], musk: [560, 406], huile: [300, 480], jar: [560, 403], about: [560, 371] };
+const FLIP_SIZE = { parfum: [356, 480], musk: [560, 400], huile: [300, 480], jar: [560, 399], about: [560, 371] };
 function startFlipbooks(els) {
   const N = 36, COLS = 6, ROWS = 6;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,7 +90,7 @@ function startFlipbooks(els) {
       b.visible = en.isIntersecting;
       if (b.visible && !b.loaded) {
         b.loaded = true;
-        const url = `images/renders/${name}-spin.webp?v=10`;
+        const url = `images/renders/${name}-spin.webp?v=31`;
         const img = new Image();
         img.onload = () => { a.style.backgroundImage = nxt.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
         img.src = url;
@@ -237,13 +237,13 @@ function startFlipbooks(els) {
   });
 
   /* ---------- the white label with the brand logo ---------- */
-  function label(name, sub, wide) {
+  function label(name, sub, wide, bg = '#fbf7f2', ink = '#a8325e') {
     const c = document.createElement('canvas');
     c.width = wide ? 900 : 512;
     c.height = wide ? 500 : 640;
     const g = c.getContext('2d');
     const W = c.width, H = c.height;
-    g.fillStyle = '#fbf7f2'; g.fillRect(0, 0, W, H);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.strokeStyle = '#c9a45c'; g.lineWidth = 5; g.strokeRect(22, 22, W - 44, H - 44);
     g.textAlign = 'center';
     // the brand logo (WB + flowers + TIB EL WARD)
@@ -260,7 +260,7 @@ function startFlipbooks(els) {
       g.fillText('TIB EL WARD', W / 2, H * 0.5);
     }
     // product name
-    g.fillStyle = '#a8325e';
+    g.fillStyle = ink;
     g.font = `italic ${wide ? 56 : 46}px Georgia, serif`;
     g.fillText(name, W / 2, H * 0.75);
     g.fillStyle = '#8a7078';
@@ -394,10 +394,10 @@ function startFlipbooks(els) {
   /* ---------- the bottles (every bottle stands on y = 0) ---------- */
   const BUILD = {
     // Main perfume: rectangular glass with a thick base and a square gold cap
-    parfum(color = '#e9b44c') {
+    parfum(color = '#e9b44c', o = {}) {
       const g = new THREE.Group();
       const juice = add(g, box(1.22, 1.42, 0.52, 0.05), liquid(color), 0.98);   // perfume (above the thick glass base)
-      addGlass(g, box(1.42, 1.82, 0.74, 0.12), 0.91, 0, 0, 0xfff4e0);  // glass, with a thick base
+      addGlass(g, box(1.42, 1.82, 0.74, 0.12), 0.91, 0, 0, o.glass ? new THREE.Color(o.glass).getHex() : 0xfff4e0);  // glass, with a thick base
       add(g, cyl(0.025, 1.55), glossy(0xf5f0ea, 0.4), 1.05);           // thin tube inside
       add(g, cyl(0.17, 0.1), gold(0.12), 1.86);                        // gold collar
       add(g, cyl(0.13, 0.24), gold(0.2), 2.0);                        // neck (long, the rose is tied around it)
@@ -431,25 +431,27 @@ function startFlipbooks(els) {
       flower.position.set(0, -0.14, 0.26);
       flower.rotation.x = Math.PI / 2 - 0.5;
       hang.add(flower);
-      add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
+      const lbl = add(g, new THREE.PlaneGeometry(0.78, 0.98), label(o.name || 'Eau de parfum', o.name ? 'Eau de parfum · 50 ml' : '50 ml', false, o.labelbg, o.labelink), 0.95, 0.372); // label
       g.add(shadow(2.2));
-      return { g, w: 1.42, h: 2.68, cap, hang, pump, juice, nozzle: new THREE.Vector3(0.13, 2.29, 0) };
+      return { g, w: 1.42, h: 2.68, cap, hang, pump, juice, lbl, nozzle: new THREE.Vector3(0.13, 2.29, 0) };
     },
 
     // Pack of 4 small musks with gold caps
-    musk() {
+    musk(color, o = {}) {
       const g = new THREE.Group();
-      const colors = ['#f6f1e7', '#f2b3c4', '#e6bd6e', '#efe6f2'];
+      // the real pack: Musk Blanc, Musk Grenadine, Musk Vanille, Musk Pawder (blue). One vial alone with data-single.
+      const colors = o.single ? [color] : ['#f6f3ee', '#e98a9c', '#efe2c2', '#46b8e4'];
       colors.forEach((c, i) => {
-        const x = (i - 1.5) * 0.56;
+        const x = (i - (colors.length - 1) / 2) * 0.56;
         add(g, cyl(0.165, 0.86), liquid(c), 0.6, 0, x);                // musk inside
         addGlass(g, cyl(0.21, 1.1), 0.55, 0, x);                       // glass vial, thick bottom
         add(g, cyl(0.13, 0.1), gold(0.12), 1.14, 0, x);                // collar
         add(g, cyl(0.2, 0.5), gold(0.18), 1.42, 0, x);                 // gold cap
         add(g, cyl(0.205, 0.03), gold(0.35), 1.2, 0, x);               // ring at the bottom of the cap
       });
-      g.add(shadow(3));
-      return { g, w: 2.1, h: 1.7 };
+      if (o.single) add(g, cyl(0.2105, 0.42, true, -0.9, 1.8), label('Musk', o.name || '3 ml', false, '#fbf7f2', '#6b4a2a'), 0.55);   // small label
+      g.add(shadow(o.single ? 1.1 : 3));
+      return { g, w: o.single ? 0.42 : 2.1, h: 1.7 };
     },
 
     // Nail oil: small square glass with a black brush cap
@@ -459,18 +461,19 @@ function startFlipbooks(els) {
       addGlass(g, box(0.82, 0.96, 0.82, 0.1), 0.48, 0, 0, 0xfff6dc);
       add(g, cyl(0.19, 0.1), gold(), 1.0);
       add(g, cyl(0.17, 0.9), glossy(0x161616, 0.12), 1.5);
-      add(g, new THREE.PlaneGeometry(0.62, 0.7), label('Huile', 'fortifiante'), 0.46, 0.412);
+      add(g, new THREE.PlaneGeometry(0.62, 0.7), label('Huile fortifiante', 'pour ongles'), 0.46, 0.412);
       g.add(shadow(1.4));
       return { g, w: 0.82, h: 1.95 };
     },
 
     // Pink body-butter jar
-    jar() {
+    jar(color, o = {}) {
       const g = new THREE.Group();
-      add(g, cyl(0.75, 0.78), glossy(0xf4a3bb), 0.39);                 // pink jar
+      const body = new THREE.Color(color || '#e0457b');
+      add(g, cyl(0.75, 0.78), glossy(body.getHex()), 0.39);            // coloured jar (the scent's colour)
       add(g, cyl(0.76, 0.05), gold(), 0.8);                            // gold ring
       add(g, cyl(0.78, 0.3), glossy(0xfbf7f2), 0.97);                  // white lid
-      add(g, cyl(0.753, 0.5, true, -0.65, 1.3), label('Beurre corporel', 'Tib El Ward', true), 0.4); // label
+      add(g, cyl(0.753, 0.5, true, -0.65, 1.3), label('Baume déodorant', o.name || 'Peaux sensibles', true, '#fbf7f2', '#' + body.getHexString()), 0.4); // label
       g.add(shadow(2));
       return { g, w: 1.56, h: 1.12 };
     },
@@ -531,7 +534,7 @@ function startFlipbooks(els) {
     const back = new THREE.DirectionalLight(0xffc4d4, 0); back.position.set(3, 2, -5); scene.add(back);
 
     // build the bottles and place them side by side
-    const parts = types.map((t) => BUILD[t](el.dataset.liquid));
+    const parts = types.map((t) => BUILD[t](el.dataset.liquid, el.dataset));
     const gap = 0.45;
     const totalW = parts.reduce((s, p) => s + p.w, 0) + gap * (parts.length - 1);
     const maxH = Math.max(...parts.map((p) => p.h));
@@ -707,6 +710,7 @@ function startFlipbooks(els) {
     // colours: the perfume inside, and a coloured light from behind (the chapter's colour)
     if (P.lr != null) {
       B.juice.material.color.setRGB(P.lr / 255, P.lg / 255, P.lb / 255, THREE.SRGBColorSpace);
+      if (B.lbl) B.lbl.material.color.setRGB(1, 1 - 0.1 * (P.lab || 0), 1 - 0.62 * (P.lab || 0));   // Vanilla: the label turns yellow too
       it.rim.color.setRGB(P.ar / 255, P.ag / 255, P.ab / 255, THREE.SRGBColorSpace);
       it.back.color.copy(it.rim.color);
       it.rim.intensity = 2.2; it.back.intensity = 2.6;
