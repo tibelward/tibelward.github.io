@@ -387,8 +387,9 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .v-pic img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.45)); }
 .v-tx { padding: 4px 18px 18px; display: flex; flex-direction: column; flex: 1; }
 .v-tx h3 { font-size: 1.3rem; letter-spacing: -0.02em; line-height: 1.1; }
-.v-shade { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--ink); }
-.v-shade i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.v-notes { list-style: none; margin: 9px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.v-notes li { font-size: 0.72rem; line-height: 1; padding: 5px 9px; border-radius: 99px; color: var(--ink);
+  background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
 .v-det { margin: 6px 0 14px; font-size: 0.8rem; color: var(--dim); line-height: 1.45; flex: 1; }
 .v-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .v-foot .price { font-weight: 700; font-size: 1rem; }
@@ -399,7 +400,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .v-pic.has-photo .v-bg { position: absolute; inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(18px) brightness(0.5) saturate(1.2); }
 .v-pic.has-photo .v-main { position: relative; filter: none; }
 .v-pic .v-3d {
-  position: absolute; right: 8px; top: 8px; width: 24%; height: 32%; object-fit: contain;
+  position: absolute; right: 8px; bottom: 8px; width: 24%; height: 32%; object-fit: contain; object-position: right bottom;
   filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6)); animation: v-float 4.5s ease-in-out infinite; pointer-events: none;
 }
 .variant:nth-child(2n) .v-pic .v-3d { animation-delay: -1.6s; }
@@ -427,10 +428,11 @@ html.shop-open, html.shop-open body { overflow: hidden; }
   .variant { border-radius: 18px; }
   .v-pic { height: 150px; padding: 12px; }
   .v-pic.has-photo { height: 190px; }
-  .v-pic .v-3d { width: 28%; height: 34%; right: 5px; top: 5px; }
+  .v-pic .v-3d { width: 28%; height: 34%; right: 5px; bottom: 5px; }
   .v-tx { padding: 2px 12px 12px; }
   .v-tx h3 { font-size: 1.05rem; }
-  .v-shade, .v-det { font-size: 0.72rem; }
+  .v-det { font-size: 0.72rem; }
+  .v-notes li { font-size: 0.66rem; padding: 4px 7px; }
   .v-det { margin-bottom: 10px; }
   .v-foot { flex-direction: column; align-items: stretch; gap: 8px; }
   .v-foot .price { font-size: 0.92rem; }
