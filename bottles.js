@@ -418,18 +418,19 @@ function startFlipbooks(els) {
       const lip = add(cap, new THREE.TorusGeometry(0.155, 0.014, 10, 40), gold(0.15), 2.104);
       lip.rotation.x = Math.PI / 2;
       add(cap, cyl(0.15, 0.1, true), new THREE.MeshStandardMaterial({ color: 0x1a1010, roughness: 0.6, side: THREE.BackSide }), 2.15);   // inside wall of the hole
-      // the satin rose hangs from the front of the cap on a short ribbon, and swings (see drawStory)
+      g.add(cap);
+      // the satin rose is tied around the neck with a ribbon; it hangs in front and swings (see drawStory)
+      const tint = (geo, v) => { geo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count * 3).fill(v), 3)); return geo; };
+      add(g, tint(new THREE.CylinderGeometry(0.142, 0.142, 0.06, 40, 1, true), 0.8), satin, 2.06);   // ribbon around the neck
       const hang = new THREE.Group();
-      hang.position.set(0, 2.155, 0.335);
-      cap.add(hang);
-      const ribbonGeo = box(0.08, 0.26, 0.014, 0.006);
-      ribbonGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(ribbonGeo.attributes.position.count * 3).fill(0.75), 3));
-      add(hang, ribbonGeo, satin, -0.11, 0.005);
+      hang.position.set(0, 2.06, 0.15);
+      g.add(hang);
+      const tail = add(hang, tint(box(0.07, 0.3, 0.014, 0.006), 0.75), satin, -0.07, 0.13);   // ribbon from the knot to the rose
+      tail.rotation.x = -1.08;
       const flower = rose(1.38);
-      flower.position.set(0, -0.235, 0.075);
+      flower.position.set(0, -0.14, 0.26);
       flower.rotation.x = Math.PI / 2 - 0.5;
       hang.add(flower);
-      g.add(cap);
       add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
       g.add(shadow(2.2));
       return { g, w: 1.42, h: 2.68, cap, hang, pump, juice, nozzle: new THREE.Vector3(0.13, 2.29, 0) };
@@ -644,7 +645,7 @@ function startFlipbooks(els) {
   const Q = new THREE.Quaternion();
 
   const HV = new THREE.Vector3(), HQ = new THREE.Quaternion(), HD = new THREE.Vector3(), HG = new THREE.Vector3();
-  function swingRose(B, it, now, s, off, calm) {
+  function swingRose(B, it, now, s, calm) {
     const h = B.hang, st = it.swing || (it.swing = { ax: 0, az: 0, vx: 0, vz: 0, p: null, v: new THREE.Vector3(), last: now });
     const dt = Math.min(0.05, Math.max(0.001, (now - st.last) / 1000)); st.last = now;
     it.scene.updateMatrixWorld();
@@ -661,8 +662,8 @@ function startFlipbooks(els) {
     h.parent.getWorldQuaternion(HQ).invert();
     const d = acc.multiplyScalar(-0.035).add(HG.set(0, -1, 0)).applyQuaternion(HQ);
     let tx = -Math.atan2(d.z, -d.y) * 0.85, tz = Math.atan2(d.x, -d.y) * 0.85;   // the ribbon is a bit stiff
-    // while the cap is on, the rose can't swing back into the glass
-    const back = 0.04 + 1.1 * Math.min(1, off * 2);
+    // the rose can't swing back into the neck and the glass
+    const back = 0.04;
     tx = Math.min(back, Math.max(-1.1, tx)); tz = Math.max(-1.1, Math.min(1.1, tz));
     if (calm) { st.ax = tx; st.az = tz; st.vx = st.vz = 0; }
     else {
@@ -700,8 +701,8 @@ function startFlipbooks(els) {
     B.cap.position.set(-away * P.capX * px, open * 0.85 + away * P.capY * px + idle * away * Math.sin(t * 1.3) * 0.05, away * 0.35);
     B.cap.rotation.set(away * 0.3, open * Math.PI * 1.25 + idle * away * Math.sin(t * 0.7) * 0.15, away * 0.45);
 
-    // the rose on its ribbon: a little pendulum. Gravity pulls it down, the cap's moves throw it about.
-    if (B.hang) swingRose(B, it, now, s, open + away, calm);
+    // the rose on its ribbon: a little pendulum. Gravity pulls it down, the bottle's moves throw it about.
+    if (B.hang) swingRose(B, it, now, s, calm);
 
     // colours: the perfume inside, and a coloured light from behind (the chapter's colour)
     if (P.lr != null) {

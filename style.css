@@ -164,6 +164,7 @@ main { position: relative; z-index: 1; }
 .chap.on .callouts li:nth-child(2) { transition-delay: 0.1s; }
 .chap.on .callouts li:nth-child(3) { transition-delay: 0.2s; }
 .chap.on .callouts li:nth-child(4) { transition-delay: 0.3s; }
+.chap.on .callouts li:nth-child(5) { transition-delay: 0.4s; }
 .dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px rgba(var(--acc), 0.35), 0 0 18px rgba(var(--acc), 0.9); }
 .ln { position: absolute; top: 0; height: 1px; width: var(--len, 80px); background: linear-gradient(90deg, rgba(246, 238, 240, 0.6), rgba(246, 238, 240, 0.15)); }
 .r .ln { left: 8px; }
