@@ -97,8 +97,8 @@
         ${it.photo ? `<div class="v-pic has-photo">
           <img class="v-bg" src="images/${it.photo}?v=2" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img class="v-main" src="images/${it.photo}?v=2" alt="${it.name}" loading="lazy" decoding="async">
-          <img class="v-3d" src="images/products/${it.pic}.png?v=1" alt="" aria-hidden="true" loading="lazy" decoding="async">
-        </div>` : `<div class="v-pic"><img class="v-main" src="images/products/${it.pic}.png?v=1" alt="${it.name}" loading="lazy" decoding="async"></div>`}
+          <img class="v-3d" src="images/products/${it.pic}.png?v=2" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        </div>` : `<div class="v-pic"><img class="v-main" src="images/products/${it.pic}.png?v=2" alt="${it.name}" loading="lazy" decoding="async"></div>`}
         <div class="v-tx">
           <h3 translate="no">${it.name}</h3>
           <ul class="v-notes" aria-label="Notes">${(it.notes || []).map((n) => `<li>${n}</li>`).join('')}</ul>

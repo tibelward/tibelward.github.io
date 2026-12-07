@@ -57,7 +57,7 @@ function showPhoto(el) {
    play 36 pictures of the real 3D bottle, one every 10 degrees, like a
    flipbook: it sways, floats, spins on a new slide and can be dragged.
    The pictures are images/renders/<name>-spin.webp (6 x 6 grid). */
-const FLIP_SIZE = { parfum: [356, 480], musk: [560, 400], huile: [300, 480], jar: [560, 399], about: [560, 371] };
+const FLIP_SIZE = { parfum: [356, 480], musk: [560, 403], huile: [300, 480], jar: [560, 399], about: [560, 371] };
 function startFlipbooks(els) {
   const N = 36, COLS = 6, ROWS = 6;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,7 +90,7 @@ function startFlipbooks(els) {
       b.visible = en.isIntersecting;
       if (b.visible && !b.loaded) {
         b.loaded = true;
-        const url = `images/renders/${name}-spin.webp?v=31`;
+        const url = `images/renders/${name}-spin.webp?v=34`;
         const img = new Image();
         img.onload = () => { a.style.backgroundImage = nxt.style.backgroundImage = `url("${url}")`; span.classList.add('flip-on'); };
         img.src = url;
@@ -439,8 +439,8 @@ function startFlipbooks(els) {
     // Pack of 4 small musks with gold caps
     musk(color, o = {}) {
       const g = new THREE.Group();
-      // the real pack: Musk Blanc, Musk Grenadine, Musk Vanille, Musk Pawder (blue). One vial alone with data-single.
-      const colors = o.single ? [color] : ['#f6f3ee', '#e98a9c', '#efe2c2', '#46b8e4'];
+      // the real pack, as on the brand's poster: Musk Powder (blue), Musk Vanille (yellow), Grenade (red), Tahara (pale pink). One vial alone with data-single.
+      const colors = o.single ? [color] : ['#1f63e6', '#f2c12e', '#e0261c', '#f1cfe4'];
       colors.forEach((c, i) => {
         const x = (i - (colors.length - 1) / 2) * 0.56;
         add(g, cyl(0.165, 0.86), liquid(c), 0.6, 0, x);                // musk inside
