@@ -57,7 +57,7 @@ function showPhoto(el) {
    play 36 pictures of the real 3D bottle, one every 10 degrees, like a
    flipbook: it sways, floats, spins on a new slide and can be dragged.
    The pictures are images/renders/<name>-spin.webp (6 x 6 grid). */
-const FLIP_SIZE = { parfum: [341, 480], musk: [560, 406], huile: [300, 480], jar: [560, 403], about: [560, 371] };
+const FLIP_SIZE = { parfum: [356, 480], musk: [560, 406], huile: [300, 480], jar: [560, 403], about: [560, 371] };
 function startFlipbooks(els) {
   const N = 36, COLS = 6, ROWS = 6;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -304,6 +304,93 @@ function startFlipbooks(els) {
     return m;
   }
 
+  /* ---------- the satin ribbon rose at the neck of the perfume ----------
+     Petal by petal: soft cupped petals in rings that open more and more
+     around a tight bud, all in one piece (one draw). Cream-champagne satin,
+     darker deep inside between the petals. */
+  const satin = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(255,255,255,${0.12 + Math.random() * 0.12})`; g.fillRect(0, i, 128, 1); }
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.15})`; g.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 1); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3);
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xc4a776, metalness: 0.28, roughness: 0.48, bumpMap: t, bumpScale: 0.7,
+      sheen: 1, sheenColor: new THREE.Color(0xe9d3a6), sheenRoughness: 0.38,
+      vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.85,
+    });
+  })();
+
+  function petal(a0, span, r, h, t0, t1, y0, seed, pos, col, idx, uv) {
+    const NU = 14, NV = 12, base = pos.length / 3;
+    for (let j = 0; j <= NV; j++) {
+      for (let i = 0; i <= NU; i++) {
+        const u = (i / NU) * 2 - 1;
+        const vv = (j / NV) * (1 - 0.36 * u * u);                      // round top edge
+        let rho = r, y = y0;
+        const steps = 10, dl = (vv * h) / steps;
+        for (let k = 0; k < steps; k++) {
+          const tt = t0 + (t1 - t0) * Math.pow((k + 0.5) / steps * vv, 1.5);
+          rho += Math.sin(tt) * dl; y += Math.cos(tt) * dl;
+        }
+        rho += 0.006 * Math.sin(u * 4 + seed) * vv + 0.004 * Math.sin(vv * 9 + seed);   // fabric ripples
+        const w = 0.5 + 0.5 * Math.sin(Math.min(1, vv * 2.2) * Math.PI / 2);          // narrow at the base
+        const th = a0 + u * (span / 2) * w;
+        pos.push(Math.sin(th) * rho, y, Math.cos(th) * rho);
+        const shade = 0.24 + 0.76 * Math.pow(vv, 0.85);                // dark inside, light at the edges
+        col.push(shade, shade * 0.96, shade * 0.88);
+      }
+    }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+      const a = base + j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) uv.push(i / NU, j / NV);
+  }
+
+  function rose(size) {
+    const R = new THREE.Group();
+    const rings = [
+      { n: 2, r: 0.01, h: 0.13, span: 3.7, t0: -0.28, t1: -0.05 },
+      { n: 3, r: 0.03, h: 0.16, span: 2.9, t0: -0.18, t1: 0.12 },
+      { n: 4, r: 0.055, h: 0.18, span: 2.3, t0: -0.06, t1: 0.42 },
+      { n: 5, r: 0.08, h: 0.19, span: 2.0, t0: 0.08, t1: 0.72 },
+      { n: 5, r: 0.105, h: 0.19, span: 2.1, t0: 0.28, t1: 0.98 },
+      { n: 6, r: 0.13, h: 0.17, span: 1.8, t0: 0.52, t1: 1.22 },
+    ];
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const pos = [], col = [], idx = [], uv = [];
+    rings.forEach((k, j) => {
+      for (let i = 0; i < k.n; i++) {
+        const a = (i / k.n) * Math.PI * 2 + j * 1.1 + (rnd() - 0.5) * 0.35;
+        petal(a, k.span * (0.92 + rnd() * 0.16), k.r, k.h * (0.92 + rnd() * 0.16),
+          k.t0, k.t1 + (rnd() - 0.5) * 0.15, -j * 0.022, rnd() * 6, pos, col, idx, uv);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    R.add(new THREE.Mesh(geo, satin));
+    const budGeo = new THREE.SphereGeometry(0.03, 16, 12);
+    budGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(budGeo.attributes.position.count * 3).fill(0.4), 3));
+    const bud = new THREE.Mesh(budGeo, satin);   // closes the heart of the rose
+    bud.position.y = 0.05; bud.scale.set(1, 1.4, 1);
+    R.add(bud);
+    // a padded satin heart inside the cup, so nothing behind shows between the petals
+    const fillGeo = new THREE.SphereGeometry(0.15, 24, 12);
+    fillGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(fillGeo.attributes.position.count * 3).fill(0.3), 3));
+    const fill = new THREE.Mesh(fillGeo, satin);
+    fill.position.y = -0.03; fill.scale.set(1, 0.4, 1);
+    R.add(fill);
+    R.scale.setScalar(size);
+    return R;
+  }
+
   /* ---------- the bottles (every bottle stands on y = 0) ---------- */
   const BUILD = {
     // Main perfume: rectangular glass with a thick base and a square gold cap
@@ -313,22 +400,27 @@ function startFlipbooks(els) {
       addGlass(g, box(1.42, 1.82, 0.74, 0.12), 0.91, 0, 0, 0xfff4e0);  // glass, with a thick base
       add(g, cyl(0.025, 1.55), glossy(0xf5f0ea, 0.4), 1.05);           // thin tube inside
       add(g, cyl(0.17, 0.1), gold(0.12), 1.86);                        // gold collar
-      add(g, cyl(0.13, 0.14), gold(0.2), 1.95);                        // neck
+      add(g, cyl(0.13, 0.24), gold(0.2), 2.0);                        // neck (long, the rose is tied around it)
       // the spray pump, hidden under the cap until the cap comes off
       const pump = new THREE.Group();
-      add(pump, cyl(0.06, 0.12), gold(0.16), 2.07);                    // stem
-      add(pump, cyl(0.11, 0.13), gold(0.1), 2.18);                     // push button
-      const hole = add(pump, cyl(0.03, 0.03), glossy(0x1a1012, 0.3), 2.19, 0, 0.11);   // nozzle hole (faces right)
+      add(pump, cyl(0.06, 0.12), gold(0.16), 2.17);                    // stem
+      add(pump, cyl(0.11, 0.13), gold(0.1), 2.28);                     // push button
+      const hole = add(pump, cyl(0.03, 0.03), glossy(0x1a1012, 0.3), 2.29, 0, 0.11);   // nozzle hole (faces right)
       hole.rotation.z = Math.PI / 2;
       g.add(pump);
       // the cap is its own piece so it can lift off
       const cap = new THREE.Group();
-      add(cap, box(0.64, 0.64, 0.64, 0.09), gold(0.14), 2.33);         // square gold cap
-      add(cap, box(0.66, 0.05, 0.66, 0.02), gold(0.3), 2.03);          // thin ring under the cap
+      add(cap, box(0.78, 0.36, 0.64, 0.07), gold(0.14), 2.335);        // flat wide gold cap
+      add(cap, box(0.8, 0.05, 0.66, 0.02), gold(0.3), 2.13);           // thin ring under the cap
       g.add(cap);
+      // the satin rose, tied in front of the neck, facing you and a little up
+      const flower = rose(1.38);
+      flower.position.set(0, 1.92, 0.41);
+      flower.rotation.x = Math.PI / 2 - 0.5;
+      g.add(flower);
       add(g, new THREE.PlaneGeometry(0.78, 0.98), label('Eau de parfum', '50 ml'), 0.95, 0.372); // label
       g.add(shadow(2.2));
-      return { g, w: 1.42, h: 2.68, cap, pump, juice, nozzle: new THREE.Vector3(0.13, 2.19, 0) };
+      return { g, w: 1.42, h: 2.68, cap, pump, juice, nozzle: new THREE.Vector3(0.13, 2.29, 0) };
     },
 
     // Pack of 4 small musks with gold caps

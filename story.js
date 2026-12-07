@@ -219,8 +219,8 @@
     function placeCallouts(phone) {
       const { cx, cy, h, open, rot } = pose, c = Math.cos(rot);
       const dots = {
-        cap: [-0.12 * c, -(0.99 + 0.85 * open) / 2.68],
-        pump: [0.05, -0.85 / 2.68],
+        cap: [-0.12 * c, -(1.0 + 0.85 * open) / 2.68],
+        pump: [0.05, -0.95 / 2.68],
         label: [-0.13 * c, 0.146],
         glass: [0.28 * c + 0.06, 0.26],
       };
